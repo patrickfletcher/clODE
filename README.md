@@ -24,26 +24,39 @@ The package supports:
 
 ## Installation
 
+**0.10.0 is unreleased.** The examples below use the development version, not the 0.9.0 release on PyPI. From the root of this checkout, in a virtual environment:
+
 ```bash
-pip install clode
+python -m pip install .
 ```
 
-An OpenCL runtime for your target device is required. See the [installation guide](https://patrickfletcher.github.io/clODE/install/) for platform notes, verification steps, and source-install details.
+You also need an OpenCL runtime for your CPU or GPU. See the [installation guide](https://patrickfletcher.github.io/clODE/install/) and [migration notes for 0.8 and 0.9 users](https://github.com/patrickfletcher/clODE/blob/main/CHANGELOG.md).
 
 ## Quick Start
 
-Here is a minimal example: create an ensemble of Van der Pol oscillators with different damping parameters, run an on-device summary pass without storing trajectories, and report the window-mean `x` value for each ensemble member:
+Save this example as a Python file and run it so clODE can read the source of the right-hand side function. It computes the mean `x` for four Van der Pol oscillators with different damping parameters, without storing trajectories.
 
 ```python
 from typing import List
+
 import clode
 import numpy as np
 
-def van_der_pol(t, variables, parameters, derivatives, aux, wiener):
-    x, y = variables[0], variables[1]
-    mu = parameters[0]
+
+def van_der_pol(
+    t: float,
+    variables: List[float],
+    parameters: List[float],
+    derivatives: List[float],
+    aux: List[float],
+    wiener: List[float],
+) -> None:
+    x: float = variables[0]
+    y: float = variables[1]
+    mu: float = parameters[0]
     derivatives[0] = y
-    derivatives[1] = mu * (1.0 - x*x) * y - x
+    derivatives[1] = mu * (1.0 - x * x) * y - x
+
 
 simulator = clode.FeatureSimulator(
     rhs_equation=van_der_pol,
@@ -88,8 +101,6 @@ Reference and examples:
 - `paper/` — software paper source.
 
 ## Contributing
-
-**Contributing:**
 
 See [CONTRIBUTING.md](https://github.com/patrickfletcher/clODE/blob/main/CONTRIBUTING.md) for local setup, test bundles, docs commands, and contributor expectations. The package uses a release gate over `test/core_numerics/`, an extended test suite, and automated CI for reproducibility.
 

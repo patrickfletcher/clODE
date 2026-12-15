@@ -26,9 +26,6 @@ Use `.design/README.md` as the repo-local router.
 - For `.design` maintenance or audit work, only pull in `.design/development_roadmap.md` when sequencing rationale itself is under review.
 - Public-facing docs should describe current behavior, supported workflows, and tradeoffs without development-history narration.
 
-# python environment
+# Python environment
 
-Use the `clode` python environment for all clODE work:
-```bash
-~/envs/clode/bin/python
-```
+Use the repository's `.venv` for clODE work (`.venv/bin/python` on POSIX or `.venv\Scripts\python.exe` on Windows). See `CONTRIBUTING.md` for setup and the distinction between driver-independent smoke checks and OpenCL-backed tests and docs.

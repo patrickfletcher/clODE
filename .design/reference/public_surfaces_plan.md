@@ -20,7 +20,7 @@ Use `docs_layout_plan.md` for docs-site IA and API-reference curation. This note
 - Keep performance claims concrete and workload-shaped rather than absolute.
 - Do not mention legacy wrappers, removed middle layers, or internal rewrites in public-facing copy.
 - Do not narrate public features through development-history framing such as `old vs current`, `previously`, or `after the refactor`; describe the current package behavior and compare it to alternative algorithms only when that comparison helps users understand the current feature.
-- Keep history, migration rationale, and internal boundaries inside `.design/` and other maintainer-only notes.
+- Keep development history, migration rationale, and internal boundaries in maintainer notes. Put actionable release changes and upgrade instructions in `CHANGELOG.md`, not in the landing page or tutorials.
 
 ## Recommended Surface Ownership
 
@@ -35,6 +35,7 @@ Use `docs_layout_plan.md` for docs-site IA and API-reference curation. This note
 | `paper/paper.md` | Reviewers and research readers | Scholarly framing | statement of need, workflow niche, comparison to alternatives, benchmarks, scientific use cases | install instructions, repo tour, maintainer notes |
 | `CITATION.cff` | Researchers and citation tools | Machine-readable citation metadata | software citation, authors, DOI/version links when available | prose explanation |
 | `CONTRIBUTING.md` | Contributors | Project contribution path | local setup, test/docs commands, issue/PR expectations, release-adjacent notes | user onboarding or solver overview |
+| `CHANGELOG.md` | Users upgrading clODE | Release changes and migration | version-specific breaking changes, replacements, scientific checks and legacy source pointers | implementation history and internal plans |
 | GitHub repo settings | Casual visitors | Fast project summary outside markdown | short description, topics, homepage/docs URL, social preview image | long text duplicated from `README.md` |
 
 ## Current Target State

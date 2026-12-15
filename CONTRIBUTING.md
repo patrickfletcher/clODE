@@ -4,9 +4,16 @@ Contributions are welcome. Keep changes scoped, keep public wording aligned with
 
 ## Development setup
 
-clODE currently targets Python 3.10 and newer.
+Use Python 3.12 for development (the package currently requires 3.10 or newer).
+From the repository root, create a local environment and activate it:
 
-For a full development environment from a source checkout:
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+On Windows, activate with `.\.venv\Scripts\Activate.ps1` in PowerShell instead.
+Install the checkout in editable mode with the test, docs and packaging tools:
 
 ```bash
 python -m pip install --upgrade pip
@@ -29,7 +36,7 @@ python -c "import clode; print(clode.query_opencl())"
 python tools/probe_opencl_runtime.py
 ```
 
-If you do not have a working OpenCL runtime on the current machine, stick to the smoke bundle and docs build.
+Without a working OpenCL runtime, run the `smoke` bundle. The strict docs build executes simulation examples and requires a device, just like the `release` bundle. See [runtime setup](docs/install.md#choose-an-opencl-runtime) for CPU and GPU options.
 
 ## Common commands
 
@@ -49,6 +56,7 @@ The authoritative test bundle definitions live in `tools/run_test_bundle.py`. Us
 python tools/run_test_bundle.py smoke
 python tools/run_test_bundle.py release
 python tools/run_test_bundle.py opencl_internal
+python -I tools/check_readme.py
 python -m mkdocs build --strict
 ```
 
