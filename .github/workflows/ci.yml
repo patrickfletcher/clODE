@@ -70,7 +70,14 @@ jobs:
         run: python -m pip install --force-reinstall dist/*.whl
 
       - name: Verify wheel import
-        run: python -c "import clode; print(clode.__version__)"
+        run: |
+          python -I - <<'PY'
+          from importlib.metadata import version
+          import clode
+
+          print(clode.__file__)
+          assert clode.__version__ == version("clode")
+          PY
 
   opencl-linux:
     name: Release Gate (Linux PoCL, py3.12)
@@ -106,6 +113,9 @@ jobs:
       - name: Probe PoCL runtime
         run: python tools/probe_opencl_runtime.py
 
+      - name: Run README quick start against the installed package
+        run: python -I tools/check_readme.py
+
       - name: Run release gate bundle
         run: python tools/run_test_bundle.py release
 
@@ -114,34 +124,6 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'push' || github.ref != 'refs/heads/main'
     timeout-minutes: 15
-    env:
-      POCL_KERNELLIB_NAME: "sse2"
-      POCL_LLVM_CPU_NAME: "x86-64"
-      POCL_KERNEL_CACHE: "0"
-      PYOPENCL_COMPILER_OUTPUT: "1"
-      PYTHONFAULTHANDLER: "1"
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-
-      - name: Install docs dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install ".[docs]" "pocl-binary-distribution==3.0"
-          python -m pip check
-
-      - name: Inspect available OpenCL platforms
-        run: |
-          python -c "import clode; print(clode.query_opencl())"
-
-      - name: Build docs
-        run: python -m mkdocs build --strict
+      - uses: ./.github/actions/build-docs
