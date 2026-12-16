@@ -25,7 +25,9 @@ python -m pip check
 The clODE wheel contains the OpenCL kernel sources. PyOpenCL compiles them for the selected device at runtime, so installing the Python package alone does not provide a device.
 
 - **GPU:** install your vendor's OpenCL-capable driver on Linux or Windows. On macOS, check which devices the system OpenCL runtime exposes.
-- **CPU:** on Linux x86-64, `python -m pip install pocl-binary-distribution` provides a CPU runtime. On other platforms, use an OpenCL implementation that supports your CPU and operating system.
+- **CPU:** the Linux test suite runs on Ubuntu 24.04 with PoCL 5.0. On that distribution, install it with `sudo apt install pocl-opencl-icd`. Other distributions can supply different versions. On other platforms, use an OpenCL implementation that supports your CPU and operating system.
+
+**PoCL 7.2 CPU warning:** with `pocl-binary-distribution==7.2` on Linux x86-64, some adaptive ensemble members reported completion at the wrong time, and some summary means were twice the expected value. Prefer PoCL 5.0 or another validated runtime. If several devices are available, [select the intended device](init_runtime.md) explicitly. clODE warns when the selected PoCL CPU reports driver version `7.2`; it does not change compiler settings.
 
 ## Verifying the installation
 
@@ -37,3 +39,15 @@ python -I -c "import clode; print(clode.__version__); clode.print_opencl()"
 
 Check that the expected CPU or GPU appears before running the [first simulation](getting_started.md).
 Use the platform and device IDs reported by clODE; their order can differ from `clinfo -l`.
+
+## Checking a PoCL 7.2 CPU
+
+The affected tests passed with `POCL_FORCE_PARALLEL_OUTER_LOOP=0` and fresh compilation. To reproduce that check from a checkout with the [test dependencies](https://github.com/patrickfletcher/clODE/blob/main/CONTRIBUTING.md) installed, substitute the PoCL platform and device IDs from the verification step above:
+
+```bash
+CLODE_TEST_PLATFORM_ID=0 CLODE_TEST_DEVICE_ID=0 \
+POCL_FORCE_PARALLEL_OUTER_LOOP=0 POCL_KERNEL_CACHE=0 PYOPENCL_NO_CACHE=1 \
+python -m pytest -q test/core_numerics/test_transient.py test/core_numerics/test_features_summary.py
+```
+
+This is a diagnostic, not a guarantee for other models. Verify representative ensemble members against individual solves and check their attained times before relying on results.

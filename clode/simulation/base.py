@@ -101,7 +101,8 @@ class Simulator:
 		Args:
 			variables: Mapping from state-variable name to its default initial value.
 			parameters: Mapping from parameter name to its default value.
-			aux: Ordered auxiliary-variable names written by the RHS.
+			aux: Ordered auxiliary-variable names written by the RHS. For `.xpp`
+				files, names are inferred if omitted and checked if supplied.
 			num_noise: Number of Wiener-process inputs expected by the RHS.
 			src_file: Path to an OpenCL source file or XPP model file.
 			rhs_equation: Typed Python RHS function to convert to OpenCL.

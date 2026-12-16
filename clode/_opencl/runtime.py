@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import logging
 from typing import Any
+import warnings
 
 from clode.runtime import CLDeviceType, CLVendor
 from clode.runtime.selection import RuntimeSelection
@@ -150,6 +151,18 @@ class OpenCLRuntime:
     def __post_init__(self) -> None:
         from .program_cache import ProgramCache
 
+        if (
+            getattr(self.device, "driver_version", "") == "7.2"
+            and _is_pocl_runtime(self.platform, self.device)
+            and _matches_device_type(self.device, CLDeviceType.DEVICE_TYPE_CPU)
+        ):
+            warnings.warn(
+                "Incorrect adaptive ensemble end times and summary means have been "
+                "observed on PoCL 7.2 CPUs, even with completed solver status. "
+                "Use a validated runtime such as PoCL 5.0 (see the installation guide).",
+                RuntimeWarning,
+                stacklevel=3,
+            )
         self.program_cache = ProgramCache()
         self.struct_cache = {}
 

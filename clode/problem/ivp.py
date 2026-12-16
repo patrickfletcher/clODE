@@ -8,7 +8,7 @@ import numpy as np
 from ._core import ProblemInfo
 from .python import OpenCLConverter, OpenCLRhsEquation
 from ._core import RhsSource, create_rhs_source, load_rhs_source
-from .xpp import convert_xpp_file
+from .xpp import _convert_xpp_file
 
 ArrayValue = float | Sequence[float] | np.ndarray[Any, np.dtype[np.float64]]
 
@@ -18,11 +18,8 @@ def _prepare_rhs_source(
 	rhs_equation: OpenCLRhsEquation | None = None,
 	supplementary_equations: Sequence[Callable[[Any], Any]] | None = None,
 ) -> tuple[RhsSource, OpenCLRhsEquation | None]:
-	if src_file is not None and rhs_equation is not None:
-		raise ValueError("Cannot specify both src_file and rhs_equation")
 	if src_file is not None:
-		input_file = convert_xpp_file(src_file) if src_file.endswith(".xpp") else src_file
-		return load_rhs_source(input_file), None
+		return load_rhs_source(src_file), None
 	if rhs_equation is not None:
 		converter = OpenCLConverter()
 		if supplementary_equations is not None:
@@ -58,7 +55,11 @@ class InitialValueProblem:
 		rhs_equation: OpenCLRhsEquation | None = None,
 		supplementary_equations: Sequence[Callable[[Any], Any]] | None = None,
 	) -> None:
-		if aux is None:
+		if src_file is not None and rhs_equation is not None:
+			raise ValueError("Cannot specify both src_file and rhs_equation")
+		if src_file is not None and src_file.endswith(".xpp"):
+			src_file, aux = _convert_xpp_file(src_file, aux)
+		elif aux is None:
 			aux = []
 
 		self._variable_defaults = dict(variables)

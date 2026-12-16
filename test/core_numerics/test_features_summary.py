@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 import clode
-from test.core_numerics.helpers import make_feature_simulator
+from test.core_numerics.helpers import (
+    make_feature_simulator,
+    make_trajectory_simulator,
+    structured_to_array,
+)
 from test.core_numerics.reference import (
     fixed_step_observer_times,
     fixed_step_step_count,
     hopf_cycle_period,
+    hopf_on_cycle_state,
     stable_linear_aux,
     stable_linear_derivative,
     stable_linear_state,
@@ -170,6 +176,42 @@ def test_rk4_summary_linear_aux_statistics_match_exact_values() -> None:
     )
 
 
+@pytest.mark.parametrize("end", [0.05, 0.25])
+def test_dormand_prince_summary_means_weight_accepted_endpoints(end: float) -> None:
+    options = dict(
+        model_name="hopf_normal_form",
+        stepper=clode.Stepper.dormand_prince,
+        t_span=(0.0, end),
+        dt=0.05,
+        dtmax=0.1,
+        abstol=1e-7,
+        reltol=1e-6,
+        max_steps=16,
+    )
+    simulator = make_feature_simulator(**options)
+    output = simulator.features()
+    assert output is not None
+    trajectory = make_trajectory_simulator(**options, max_store=17).trajectory()
+    assert isinstance(trajectory, clode.TrajectoryOutput)
+    widths = np.diff(trajectory.t)
+    assert simulator.get_step_count().item() == len(widths)
+    assert simulator.get_status().item() == clode.SolverStatus.COMPLETED
+    assert simulator.get_final_time().item() == trajectory.t[-1] == np.float32(end)
+    if end == 0.05:
+        assert len(widths) == 1
+    else:
+        assert not np.allclose(widths, widths[0])
+
+    # The summary uses right endpoints, not the continuous mean over the interval.
+    endpoints = structured_to_array(trajectory, "x")[1:]
+    exact = hopf_on_cycle_state(trajectory.t[1:])
+    np.testing.assert_allclose(endpoints, exact, atol=1e-6, rtol=0.0)
+    means = [output.get_var_mean(name) for name in ("x", "y")]
+    np.testing.assert_allclose(
+        means, np.average(endpoints, axis=0, weights=widths), atol=1e-6, rtol=0.0
+    )
+
+
 def test_dormand_prince_summary_hopf_cycle_statistics_match_exact_values() -> None:
     output = make_feature_simulator(
         "hopf_normal_form",
@@ -197,6 +239,25 @@ def test_dormand_prince_summary_hopf_cycle_statistics_match_exact_values() -> No
     np.testing.assert_allclose(output.get_var_max("r2"), 1.0, atol=ADAPTIVE_ATOL, rtol=0.0)
     np.testing.assert_allclose(output.get_var_min("r2"), 1.0, atol=ADAPTIVE_ATOL, rtol=0.0)
     np.testing.assert_allclose(output.get_var_mean("r2"), 1.0, atol=ADAPTIVE_ATOL, rtol=0.0)
+
+
+def test_dormand_prince_schmitt_period_summary_matches_exact_hopf_cycle() -> None:
+    period = hopf_cycle_period()
+    simulator = make_feature_simulator(
+        "hopf_normal_form",
+        observer=clode.Observer.schmitt_trigger,
+        observer_max_event_count=3,
+        stepper=clode.Stepper.dormand_prince,
+        t_span=(0.0, 4.0 * period),
+        dt=0.025,
+        max_steps=1024,
+    )
+    output = simulator.features()
+    assert output is not None
+    assert simulator.get_status().item() == clode.SolverStatus.TERMINAL_EVENT_REACHED
+    np.testing.assert_allclose(
+        output.get_var_max("period"), period, atol=ADAPTIVE_ATOL, rtol=0.0
+    )
 
 
 def test_dormand_prince_summary_large_origin_matches_zero_origin_statistics() -> None:

@@ -154,6 +154,7 @@ def make_feature_simulator(
     dtmax: float | None = None,
     max_steps: int = 100000,
     single_precision: bool = True,
+    observer: clode.Observer = clode.Observer.summary,
     **kwargs: Any,
 ) -> clode.FeatureSimulator:
     problem = _problem(model_name)
@@ -164,7 +165,7 @@ def make_feature_simulator(
         parameters=problem["parameters"],
         aux=problem["aux"],
         num_noise=problem["num_noise"],
-        observer=clode.Observer.summary,
+        observer=observer,
         stepper=stepper,
         dt=dt,
         dtmax=dt if dtmax is None else dtmax,

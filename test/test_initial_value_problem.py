@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -59,6 +61,23 @@ def test_initial_value_problem_construction_preserves_defaults_and_metadata() ->
     assert "void getRHS" in ivp.rhs_source.text
     np.testing.assert_allclose(ivp.default_initial_state, [1.5, -2.0])
     np.testing.assert_allclose(ivp.default_parameters, [0.5, 1.25])
+
+
+def test_xpp_auxiliaries_follow_declaration_order(tmp_path: Path) -> None:
+    model = tmp_path / "decay.xpp"
+    model.write_text("init x=1\npar a=1\naux z=x\naux square=x^2\nx'=-a*x\n")
+
+    def problem(aux: list[str] | None = None) -> clode.InitialValueProblem:
+        return clode.InitialValueProblem(
+            src_file=str(model), variables={"x": 1.0}, parameters={"a": 1.0}, aux=aux
+        )
+
+    names = ["z", "square"]
+    assert problem().aux_names == names
+    assert problem(names).aux_names == names
+    for invalid in ([], ["z"], ["square", "z"]):
+        with pytest.raises(ValueError, match="XPP.*z.*square"):
+            problem(invalid)
 
 
 def test_initial_value_problem_batch_shaping_keeps_shape_and_default_fallback() -> None:

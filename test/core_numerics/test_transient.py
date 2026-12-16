@@ -74,6 +74,35 @@ def test_dormand_prince_stable_linear_error_decreases_under_tolerance_refinement
     assert errors[-1] < 1e-6
 
 
+def test_dormand_prince_ensemble_matches_solo_solves_in_either_order() -> None:
+    end = 2.0
+    rates = [0.25, 1.0, 2.5, 4.0]
+
+    def solve(batch: list[float]) -> np.ndarray:
+        simulator = make_simulator(
+            "stable_linear",
+            stepper=clode.Stepper.dormand_prince,
+            t_span=(0.0, end),
+            dt=0.1,
+            dtmax=0.5,
+            abstol=1e-7,
+            reltol=1e-6,
+            max_steps=256,
+        )
+        simulator.set_ensemble(parameters={"a": batch})
+        simulator.transient(update_x0=False)
+        np.testing.assert_array_equal(simulator.get_status(), clode.SolverStatus.COMPLETED)
+        np.testing.assert_allclose(simulator.get_final_time(), end, atol=1e-6, rtol=0.0)
+        return simulator.get_final_state()
+
+    expected = np.stack([stable_linear_state(end, a=a) for a in rates])
+    solo = np.stack([solve([a])[0] for a in rates])
+    np.testing.assert_allclose(solo, expected, atol=DOPRI_ATOL, rtol=0.0)
+    for states in (solve(rates), solve(rates[::-1])[::-1]):
+        np.testing.assert_allclose(states, expected, atol=DOPRI_ATOL, rtol=0.0)
+        np.testing.assert_allclose(states, solo, atol=DOPRI_ATOL, rtol=0.0)
+
+
 def test_rk4_large_origin_fixed_step_reports_compensated_elapsed_final_time() -> None:
     simulator = make_simulator(
         "stable_linear",

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 import re
 
 
@@ -166,28 +167,29 @@ def format_opencl_rhs(
 
 
 def convert_xpp_file(filename: str) -> str:
-    """Convert an XPP `.ode` file into a generated OpenCL source file."""
+    """Write OpenCL source beside an XPP file and return the generated filename."""
+    cl_filename, _ = _convert_xpp_file(filename)
+    return cl_filename
 
+
+def _convert_xpp_file(
+    filename: str, aux: Sequence[str] | None = None
+) -> tuple[str, list[str]]:
     with open(filename, "r") as f:
         xpp_string = f.read()
 
-    (
-        parameters,
-        auxiliaries,
-        initial_values,
-        dx,
-        noise,
-        statements,
-    ) = read_ode_parameters(xpp_string)
+    definitions = read_ode_parameters(xpp_string)
+    aux_names = list(definitions[1])
+    if aux is not None and list(aux) != aux_names:
+        raise ValueError(
+            f"XPP auxiliary names must match declaration order: expected {aux_names}, got {list(aux)}"
+        )
 
     cl_filename = filename[:-4] + ".cl"
     with open(cl_filename, "w") as f:
-        f.write(
-            format_opencl_rhs(
-                parameters, auxiliaries, initial_values, dx, noise, statements
-            )
-        )
-    return cl_filename
+        f.write(format_opencl_rhs(*definitions))
+    return cl_filename, aux_names
+
 
 __all__ = [
     "convert_xpp_file",

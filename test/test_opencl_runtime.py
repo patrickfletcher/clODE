@@ -6,6 +6,7 @@ import subprocess
 import sys
 import textwrap
 from types import SimpleNamespace
+import warnings
 
 import pytest
 
@@ -122,6 +123,29 @@ def test_selection_sort_key_prefers_non_pocl_cpu_over_pocl_cpu() -> None:
     )
 
     assert regular_cpu_key < pocl_cpu_key
+
+
+@pytest.mark.parametrize(
+    ("platform_name", "driver", "device_type", "warns"),
+    [
+        ("Portable Computing Language", "7.2", clode.CLDeviceType.DEVICE_TYPE_CPU, True),
+        ("Portable Computing Language", "5.0", clode.CLDeviceType.DEVICE_TYPE_CPU, False),
+        ("Portable Computing Language", "7.2", clode.CLDeviceType.DEVICE_TYPE_GPU, False),
+        ("Other OpenCL", "7.2", clode.CLDeviceType.DEVICE_TYPE_CPU, False),
+    ],
+)
+def test_runtime_warns_about_selected_pocl_72_cpu(
+    platform_name: str, driver: str, device_type: clode.CLDeviceType, warns: bool
+) -> None:
+    platform = _fake_platform(platform_name, "vendor")
+    device = _fake_device(int(device_type), vendor="vendor", name="device")
+    device.driver_version = driver
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        OpenCLRuntime(object(), object(), platform, device, 0, 0)
+    assert [w.category for w in caught] == ([RuntimeWarning] if warns else [])
+    if warns:
+        assert "PoCL 7.2" in str(caught[0].message)
 
 
 def test_opencl_runtime_from_selection_accepts_explicit_device_id() -> None:
