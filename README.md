@@ -1,11 +1,9 @@
 # clODE
 
-[![Python](https://img.shields.io/pypi/pyversions/clode.svg)](https://badge.fury.io/py/clode)
-[![PyPI version](https://badge.fury.io/py/clode.svg)](https://badge.fury.io/py/clode)
-[![CI](https://github.com/patrickfletcher/clODE/actions/workflows/ci.yml/badge.svg)](https://github.com/patrickfletcher/clODE/actions/workflows/ci.yml)
-[![Docs](https://github.com/patrickfletcher/clODE/actions/workflows/deploy_mkdocs_pages.yml/badge.svg)](https://github.com/patrickfletcher/clODE/actions/workflows/deploy_mkdocs_pages.yml)
-[![Release](https://github.com/patrickfletcher/clODE/actions/workflows/python_package_release.yml/badge.svg)](https://github.com/patrickfletcher/clODE/actions/workflows/python_package_release.yml)
-[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/patrickfletcher/clODE/badge)](https://securityscorecards.dev/viewer/?uri=github.com/patrickfletcher/clODE)
+[![PyPI version](https://img.shields.io/pypi/v/clode.svg)](https://pypi.org/project/clode/)
+[![CI on main](https://github.com/patrickfletcher/clODE/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/patrickfletcher/clODE/actions/workflows/ci.yml?query=branch%3Amain)
+[![Documentation](https://img.shields.io/badge/docs-online-blue.svg)](https://patrickfletcher.github.io/clODE/)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](https://patrickfletcher.github.io/clODE/LICENSE/)
 
 clODE is a Python package for large-scale simulation of ODE ensembles on OpenCL-capable CPUs and GPUs. It is built for parameter sweeps and ensemble studies where you need to run many related solves in parallel and extract features or summary statistics on the device, avoiding the memory and I/O cost of storing full trajectories. The package also includes numerically hardened single-precision timekeeping and summary accumulation paths for long ensemble workflows, with the tradeoffs documented in the numerical-accuracy guide.
 
