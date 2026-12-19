@@ -48,13 +48,18 @@ struct ObserverState_normalized_schmitt_trigger {
     // Global and running tracking
     realtype xGlobalMax;
     realtype xGlobalMin;
+    realtype dxGlobalMax;
+    realtype dxGlobalMin;
     realtype xUp;
     realtype xDown;
+    realtype dxUp;
+    realtype dxDown;
     realtype elapsedAtChunkStart;
     realtype elapsedAtChunkStartCorrection;
     realtype elapsedThisDown;
     realtype fVarDownstateIntegral;
     realtype fVarDownstateIntegralCorrection;
+    realtype pendingDownDt;
     realtype elapsedLastEvent;
     realtype xLastMin;
 
@@ -136,13 +141,18 @@ static inline void initializeObserverState(realtype *ti, realtype xi[], realtype
 
     od->xGlobalMax = -BIG_REAL;
     od->xGlobalMin = BIG_REAL;
+    od->dxGlobalMax = -BIG_REAL;
+    od->dxGlobalMin = BIG_REAL;
     od->xUp = ZERO;
     od->xDown = ZERO;
+    od->dxUp = ZERO;
+    od->dxDown = ZERO;
     od->elapsedAtChunkStart = ZERO;
     od->elapsedAtChunkStartCorrection = ZERO;
     od->elapsedThisDown = ZERO;
     od->fVarDownstateIntegral = ZERO;
     od->fVarDownstateIntegralCorrection = ZERO;
+    od->pendingDownDt = ZERO;
     od->elapsedLastEvent = ZERO;
     od->xLastMin = BIG_REAL;
 
@@ -155,10 +165,11 @@ static inline void initializeObserverState(realtype *ti, realtype xi[], realtype
 
 static inline void warmupObserverState(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
     (void)ti;
-    (void)dxi;
     (void)auxi;
     od->xGlobalMax = fmax(od->xGlobalMax, xi[op->eVarIx]);
     od->xGlobalMin = fmin(od->xGlobalMin, xi[op->eVarIx]);
+    od->dxGlobalMax = fmax(od->dxGlobalMax, dxi[op->eVarIx]);
+    od->dxGlobalMin = fmin(od->dxGlobalMin, dxi[op->eVarIx]);
 }
 
 static inline void initializeEventDetector(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
@@ -168,7 +179,63 @@ static inline void initializeEventDetector(realtype *ti, realtype xi[], realtype
     realtype xTrajectoryAmp = od->xGlobalMax - od->xGlobalMin;
     od->xUp = od->xGlobalMin + op->xUpThresh * xTrajectoryAmp;
     od->xDown = od->xGlobalMin + op->xDownThresh * xTrajectoryAmp;
+    od->dxUp = op->dxUpThresh > ZERO ? op->dxUpThresh * od->dxGlobalMax : ZERO;
+    od->dxDown = op->dxDownThresh > ZERO ? op->dxDownThresh * od->dxGlobalMin : ZERO;
     od->inUpstate = xi[op->eVarIx] > od->xUp ? 1 : 0;
+}
+
+static inline realtype normalizedSchmittDownFraction(
+    const ObserverState *od,
+    __constant struct ObserverRuntimeSettings *op
+) {
+    const realtype x0 = od->xbuffer[op->eVarIx * 3 + 1];
+    const realtype x1 = od->xbuffer[op->eVarIx * 3 + 2];
+    if (op->dxDownThresh <= ZERO)
+        return clamp(linearInterpFractionOfValue(x0, x1, od->xDown), ZERO, ONE);
+
+    const realtype dx0 = od->dxbuffer[op->eVarIx * 3 + 1];
+    const realtype dx1 = od->dxbuffer[op->eVarIx * 3 + 2];
+    const bool xCrossed = x0 > od->xDown;
+    const bool dxCrossed = dx0 < od->dxDown;
+    realtype alpha = ONE;
+    if (xCrossed && dxCrossed) {
+        alpha = fmax(
+            linearInterpFractionOfValue(x0, x1, od->xDown),
+            linearInterpFractionOfValue(dx0, dx1, od->dxDown)
+        );
+    } else if (xCrossed) {
+        alpha = linearInterpFractionOfValue(x0, x1, od->xDown);
+    } else if (dxCrossed) {
+        alpha = linearInterpFractionOfValue(dx0, dx1, od->dxDown);
+    }
+    return clamp(alpha, ZERO, ONE);
+}
+
+static inline realtype normalizedSchmittUpFraction(
+    const ObserverState *od,
+    __constant struct ObserverRuntimeSettings *op
+) {
+    const realtype x0 = od->xbuffer[op->eVarIx * 3 + 1];
+    const realtype x1 = od->xbuffer[op->eVarIx * 3 + 2];
+    if (op->dxUpThresh <= ZERO)
+        return clamp(linearInterpFractionOfValue(x0, x1, od->xUp), ZERO, ONE);
+
+    const realtype dx0 = od->dxbuffer[op->eVarIx * 3 + 1];
+    const realtype dx1 = od->dxbuffer[op->eVarIx * 3 + 2];
+    const bool xCrossed = x0 <= od->xUp;
+    const bool dxCrossed = dx0 <= od->dxUp;
+    realtype alpha = ONE;
+    if (xCrossed && dxCrossed) {
+        alpha = fmax(
+            linearInterpFractionOfValue(x0, x1, od->xUp),
+            linearInterpFractionOfValue(dx0, dx1, od->dxUp)
+        );
+    } else if (xCrossed) {
+        alpha = linearInterpFractionOfValue(x0, x1, od->xUp);
+    } else if (dxCrossed) {
+        alpha = linearInterpFractionOfValue(dx0, dx1, od->dxUp);
+    }
+    return clamp(alpha, ZERO, ONE);
 }
 
 static inline bool eventFunction(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
@@ -183,10 +250,19 @@ static inline bool eventFunction(realtype *ti, realtype xi[], realtype dxi[], re
     if (od->xGlobalMax - od->xGlobalMin < op->minXamp)
         return false;
 
-    if (od->inUpstate)
-        return od->xbuffer[op->eVarIx * 3 + 1] >= od->xDown && od->xbuffer[op->eVarIx * 3 + 2] < od->xDown;
+    if (od->inUpstate) {
+        if (op->dxDownThresh > ZERO)
+            return od->xbuffer[op->eVarIx * 3 + 2] <= od->xDown
+                && od->dxbuffer[op->eVarIx * 3 + 2] >= od->dxDown;
+        return od->xbuffer[op->eVarIx * 3 + 1] >= od->xDown
+            && od->xbuffer[op->eVarIx * 3 + 2] < od->xDown;
+    }
 
-    return od->xbuffer[op->eVarIx * 3 + 1] <= od->xUp && od->xbuffer[op->eVarIx * 3 + 2] > od->xUp;
+    if (op->dxUpThresh > ZERO)
+        return od->xbuffer[op->eVarIx * 3 + 2] > od->xUp
+            && od->dxbuffer[op->eVarIx * 3 + 2] > od->dxUp;
+    return od->xbuffer[op->eVarIx * 3 + 1] <= od->xUp
+        && od->xbuffer[op->eVarIx * 3 + 2] > od->xUp;
 }
 
 static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
@@ -195,11 +271,7 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
     (void)auxi;
 
     if (od->inUpstate) {
-        const realtype alpha = linearInterpFractionOfValue(
-            od->xbuffer[op->eVarIx * 3 + 1],
-            od->xbuffer[op->eVarIx * 3 + 2],
-            od->xDown
-        );
+        const realtype alpha = normalizedSchmittDownFraction(od, op);
         const realtype elapsedThisDown = linearInterpByFraction(
             od->elapsedbuffer[1],
             od->elapsedbuffer[2],
@@ -210,6 +282,11 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
             elapsedThisDown,
             ZERO
         );
+        const realtype fVarAtDown = linearInterpByFraction(
+            od->xbuffer[op->fVarIx * 3 + 1],
+            od->xbuffer[op->fVarIx * 3 + 2],
+            alpha
+        );
         od->elapsedThisDown = elapsedThisDown;
         od->fVarDownstateIntegral = ZERO;
         od->fVarDownstateIntegralCorrection = ZERO;
@@ -217,8 +294,9 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
             &od->fVarDownstateIntegral,
             &od->fVarDownstateIntegralCorrection,
             od->elapsedbuffer[2] - elapsedThisDown,
-            xi[op->fVarIx]
+            RCONST(0.5) * (fVarAtDown + xi[op->fVarIx])
         );
+        od->pendingDownDt = ZERO;
         od->inUpstate = 0;
 #if N_STORE_EVENTS > 0
         if (od->eventcount > 0 && od->eventcount <= N_STORE_EVENTS) {
@@ -246,11 +324,7 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
     ++od->eventcount;
     od->inUpstate = 1;
 
-    const realtype alpha = linearInterpFractionOfValue(
-        od->xbuffer[op->eVarIx * 3 + 1],
-        od->xbuffer[op->eVarIx * 3 + 2],
-        od->xUp
-    );
+    const realtype alpha = normalizedSchmittUpFraction(od, op);
     const realtype elapsedThisEvent = linearInterpByFraction(
         od->elapsedbuffer[1],
         od->elapsedbuffer[2],
@@ -261,6 +335,18 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
         elapsedThisEvent,
         ZERO
     );
+    const realtype fVarAtUp = linearInterpByFraction(
+        od->xbuffer[op->fVarIx * 3 + 1],
+        od->xbuffer[op->fVarIx * 3 + 2],
+        alpha
+    );
+    compensatedIntegrateConstant(
+        &od->fVarDownstateIntegral,
+        &od->fVarDownstateIntegralCorrection,
+        elapsedThisEvent - od->elapsedbuffer[1],
+        RCONST(0.5) * (od->xbuffer[op->fVarIx * 3 + 1] + fVarAtUp)
+    );
+    od->pendingDownDt = ZERO;
 
 #if N_STORE_EVENTS > 0
     if (od->eventcount <= N_STORE_EVENTS) {
@@ -400,13 +486,20 @@ static inline void updateObserverState(realtype *ti, realtype xi[], realtype dxi
         localMinimumFromThreeSamples(thisElapsedBuffer, thisXbuffer, &elapsedThisMin, &od->xLastMin);
     }
 
-    if (!od->inUpstate)
-        compensatedIntegrateConstant(
-            &od->fVarDownstateIntegral,
-            &od->fVarDownstateIntegralCorrection,
-            stepDt,
-            xi[op->fVarIx]
-        );
+    if (!od->inUpstate) {
+        // Defer integrating the current step until the next step confirms no
+        // up-crossing truncated it, so the downstate integral spans exactly
+        // [elapsedThisDown, elapsedThisEvent].
+        if (od->pendingDownDt > ZERO) {
+            compensatedIntegrateConstant(
+                &od->fVarDownstateIntegral,
+                &od->fVarDownstateIntegralCorrection,
+                od->pendingDownDt,
+                RCONST(0.5) * (od->xbuffer[op->fVarIx * 3 + 0] + od->xbuffer[op->fVarIx * 3 + 1])
+            );
+        }
+        od->pendingDownDt = stepDt;
+    }
 }
 
 static inline void finalizeFeatures(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op, const realtype solveElapsedTotal, __global realtype *F, int i, int nPts) {

@@ -668,6 +668,8 @@ def test_feature_simulator_normalized_schmitt_trigger_configuration_round_trips(
         feature_var="x",
         x_up_threshold=0.6,
         x_down_threshold=0.4,
+        dx_up_threshold=0.1,
+        dx_down_threshold=0.01,
         min_amp=0.125,
         max_event_count=7,
         max_event_timestamps=4,
@@ -699,7 +701,22 @@ def test_feature_simulator_normalized_schmitt_trigger_configuration_round_trips(
         min_amp=0.125,
         x_up_threshold=0.6,
         x_down_threshold=0.4,
+        dx_up_threshold=0.1,
+        dx_down_threshold=0.01,
     )
+
+
+def test_schmitt_trigger_config_normalizes_zero_dx_thresholds_to_none() -> None:
+    config = clode.SchmittTriggerConfig(
+        event_var="x",
+        x_up_threshold=0.6,
+        x_down_threshold=0.4,
+        dx_up_threshold=0.0,
+        dx_down_threshold=0.0,
+    )
+
+    assert config.dx_up_threshold is None
+    assert config.dx_down_threshold is None
 
 
 def test_feature_simulator_absolute_schmitt_trigger_configuration_round_trips() -> None:
@@ -762,8 +779,8 @@ def test_schmitt_trigger_config_rejects_inverted_thresholds() -> None:
         )
 
 
-def test_feature_simulator_rejects_dx_thresholds_for_semantic_schmitt() -> None:
-    with pytest.raises(ValueError, match="do not support dx thresholds"):
+def test_feature_simulator_rejects_dx_thresholds_for_absolute_schmitt() -> None:
+    with pytest.raises(ValueError, match="does not support dx thresholds"):
         clode.FeatureSimulator(
             src_file=model_path("hopf_normal_form.cl"),
             variables=HOPF_VARIABLES.copy(),
@@ -776,6 +793,62 @@ def test_feature_simulator_rejects_dx_thresholds_for_semantic_schmitt() -> None:
             observer_x_up_thresh=0.6,
             observer_x_down_thresh=0.4,
             observer_dx_up_thresh=0.2,
+            stepper=clode.Stepper.rk4,
+            dt=FIXED_DT,
+            dtmax=FIXED_DT,
+            t_span=(0.0, 1.0),
+            max_steps=FIXED_MAX_STEPS,
+            single_precision=True,
+            **device_kwargs_for_tests(),
+        )
+
+    with pytest.raises(ValueError, match="does not support dx thresholds"):
+        clode.FeatureSimulator(
+            src_file=model_path("hopf_normal_form.cl"),
+            variables=HOPF_VARIABLES.copy(),
+            parameters=HOPF_PARAMETERS.copy(),
+            aux=HOPF_AUX.copy(),
+            num_noise=0,
+            observer=clode.Observer.schmitt_trigger,
+            observer_configuration=clode.SchmittTriggerConfig(
+                event_var="y",
+                feature_var="x",
+                x_up_threshold=0.6,
+                x_down_threshold=0.4,
+                dx_down_threshold=0.05,
+            ),
+            stepper=clode.Stepper.rk4,
+            dt=FIXED_DT,
+            dtmax=FIXED_DT,
+            t_span=(0.0, 1.0),
+            max_steps=FIXED_MAX_STEPS,
+            single_precision=True,
+            **device_kwargs_for_tests(),
+        )
+
+
+def test_feature_simulator_rejects_out_of_range_normalized_dx_thresholds() -> None:
+    with pytest.raises(ValueError, match="dx_up_threshold must be between 0.0 and 1.0 inclusive"):
+        clode.SchmittTriggerConfig(
+            event_var="y",
+            x_up_threshold=0.6,
+            x_down_threshold=0.4,
+            dx_up_threshold=1.2,
+        )
+
+    with pytest.raises(ValueError, match="dx_down_threshold must be between 0.0 and 1.0 inclusive"):
+        clode.FeatureSimulator(
+            src_file=model_path("hopf_normal_form.cl"),
+            variables=HOPF_VARIABLES.copy(),
+            parameters=HOPF_PARAMETERS.copy(),
+            aux=HOPF_AUX.copy(),
+            num_noise=0,
+            observer=clode.Observer.normalized_schmitt_trigger,
+            event_var="y",
+            feature_var="x",
+            observer_x_up_thresh=0.6,
+            observer_x_down_thresh=0.4,
+            observer_dx_down_thresh=-0.1,
             stepper=clode.Stepper.rk4,
             dt=FIXED_DT,
             dtmax=FIXED_DT,

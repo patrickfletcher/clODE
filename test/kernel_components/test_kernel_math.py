@@ -641,6 +641,260 @@ def test_schmitt_observer_kernels_store_up_and_down_transitions_in_event_feature
 
 
 @pytest.mark.parametrize(
+    ("build_define", "x_up_threshold", "x_down_threshold", "needs_warmup"),
+    [
+        ("USE_OBSERVER_SCHMITT_TRIGGER", -50.0, -55.0, False),
+        ("USE_OBSERVER_NORMALIZED_SCHMITT_TRIGGER", 0.25, 0.1875, True),
+    ],
+)
+def test_schmitt_active_dip_downstate_integral_excludes_up_crossing_overshoot(
+    build_define: str,
+    x_up_threshold: float,
+    x_down_threshold: float,
+    needs_warmup: bool,
+) -> None:
+    runtime = OpenCLRuntime.create(**_explicit_runtime_kwargs())
+    program = _build_program(
+        runtime,
+        (
+            """
+        #include \"clODE_utilities.cl\"
+        #include \"observers.cl\"
+
+        __constant struct ObserverRuntimeSettings TEST_PARAMS = {
+            0,
+            0,
+            4,
+            ZERO,
+            RCONST(0.5),
+            ZERO,
+            ZERO,
+            __X_UP__,
+            __X_DOWN__,
+            ZERO,
+            ZERO,
+            ZERO
+        };
+
+        __kernel void run_schmitt_active_dip(
+            __global const realtype *times,
+            __global const realtype *x_values,
+            __global const realtype *dx_values,
+            __global realtype *out,
+            const uint n_values
+        ) {
+            realtype ti = times[0];
+            realtype xi[1] = {x_values[0]};
+            realtype dxi[1] = {dx_values[0]};
+            realtype auxi[1] = {ZERO};
+            ObserverState observer_state;
+
+            initializeObserverState(&ti, xi, dxi, auxi, &observer_state, &TEST_PARAMS);
+            if (__NEEDS_WARMUP__) {
+                observer_state.xGlobalMax = RCONST(10.0);
+                observer_state.xGlobalMin = RCONST(-70.0);
+            }
+            initializeEventDetector(&ti, xi, dxi, auxi, &observer_state, &TEST_PARAMS);
+
+            for (uint idx = 1; idx < n_values; ++idx) {
+                ti = times[idx];
+                xi[0] = x_values[idx];
+                dxi[0] = dx_values[idx];
+                updateObserverState(
+                    &ti,
+                    xi,
+                    dxi,
+                    auxi,
+                    times[idx] - times[idx - 1],
+                    times[idx] - times[0],
+                    &observer_state,
+                    &TEST_PARAMS
+                );
+                if (eventFunction(&ti, xi, dxi, auxi, &observer_state, &TEST_PARAMS)) {
+                    computeEventFeatures(&ti, xi, dxi, auxi, &observer_state, &TEST_PARAMS);
+                }
+            }
+
+            out[0] = observer_state.downDuration[2];
+            out[1] = observer_state.activeDip[2];
+            out[2] = observer_state.xLastMin;
+            out[3] = (realtype)observer_state.eventcount;
+        }
+        """
+        )
+        .replace("__X_UP__", f"RCONST({x_up_threshold})")
+        .replace("__X_DOWN__", f"RCONST({x_down_threshold})")
+        .replace("__NEEDS_WARMUP__", "1" if needs_warmup else "0"),
+        extra_options=(f"-D{build_define}", "-DN_VAR=1", "-DN_AUX=0", "-DN_STORE_EVENTS=4"),
+    )
+
+    # Down-crossing at t=3.5 (x=-55), local min at t=5.0 (x=-70), flat plateau at
+    # x=-60 on [6, 9], then a coarse up-crossing step [9, 13] jumping from -60 to +20
+    # (alpha = (-50 - -60) / (20 - -60) = 0.125 -> t_up = 9.5, leaving 3.5 s above xUp).
+    sample_times = np.array(
+        [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 13.0],
+        dtype=np.float32,
+    )
+    x_values = np.array(
+        [-60.0, -40.0, 10.0, -50.0, -60.0, -70.0, -60.0, -60.0, -60.0, -60.0, 20.0],
+        dtype=np.float32,
+    )
+    dx_values = np.array(
+        [1.0, 1.0, -1.0, -1.0, -1.0, -1.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+        dtype=np.float32,
+    )
+    out = np.empty(4, dtype=np.float32)
+
+    time_buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.READ_ONLY | pyopencl.mem_flags.COPY_HOST_PTR, hostbuf=sample_times)
+    x_buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.READ_ONLY | pyopencl.mem_flags.COPY_HOST_PTR, hostbuf=x_values)
+    dx_buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.READ_ONLY | pyopencl.mem_flags.COPY_HOST_PTR, hostbuf=dx_values)
+    out_buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.WRITE_ONLY, out.nbytes)
+
+    program.run_schmitt_active_dip(
+        runtime.queue,
+        (1,),
+        None,
+        time_buffer,
+        x_buffer,
+        dx_buffer,
+        out_buffer,
+        np.uint32(len(sample_times)),
+    )
+    pyopencl.enqueue_copy(runtime.queue, out, out_buffer).wait()
+
+    # Exact piecewise-linear integral on [3.5, 9.5] (duration = 6.0):
+    # [3.5, 4.0]: 0.5 * (-55 + -60) / 2 = -28.75
+    # [4.0, 5.0]: 1.0 * (-60 + -70) / 2 = -65.0
+    # [5.0, 6.0]: 1.0 * (-70 + -60) / 2 = -65.0
+    # [6.0, 9.0]: 3.0 * (-60)           = -180.0
+    # [9.0, 9.5]: 0.5 * (-60 + -50) / 2 = -27.5
+    # Total integral = -366.25, mean = -366.25 / 6.0, xLastMin = -70.0.
+    expected_down_duration = 6.0
+    expected_active_dip = (-366.25 / 6.0) - (-70.0)
+    assert out[3] == pytest.approx(2.0)
+    assert out[0] == pytest.approx(expected_down_duration, abs=1e-5)
+    assert out[2] == pytest.approx(-70.0, abs=1e-5)
+    assert out[1] == pytest.approx(expected_active_dip, abs=1e-4)
+
+
+def test_normalized_schmitt_slope_thresholds_gate_and_interpolate_transitions() -> None:
+    runtime = OpenCLRuntime.create(**_explicit_runtime_kwargs())
+    program = _build_program(
+        runtime,
+        """
+        #include \"clODE_utilities.cl\"
+        #include \"observers.cl\"
+
+        __constant struct ObserverRuntimeSettings TEST_PARAMS = {
+            0,
+            0,
+            4,
+            ZERO,
+            RCONST(0.5),
+            ZERO,
+            ZERO,
+            RCONST(0.2),
+            RCONST(0.1),
+            RCONST(0.5),
+            RCONST(0.2),
+            ZERO
+        };
+
+        __kernel void run_normalized_schmitt_slope(
+            __global const realtype *times,
+            __global const realtype *x_values,
+            __global const realtype *dx_values,
+            __global realtype *out,
+            const uint n_values
+        ) {
+            realtype ti = times[0];
+            realtype xi[1] = {x_values[0]};
+            realtype dxi[1] = {dx_values[0]};
+            realtype auxi[1] = {ZERO};
+            ObserverState observer_state;
+
+            initializeObserverState(&ti, xi, dxi, auxi, &observer_state, &TEST_PARAMS);
+            observer_state.xGlobalMax = RCONST(10.0);
+            observer_state.xGlobalMin = ZERO;
+            observer_state.dxGlobalMax = RCONST(10.0);
+            observer_state.dxGlobalMin = RCONST(-10.0);
+            initializeEventDetector(&ti, xi, dxi, auxi, &observer_state, &TEST_PARAMS);
+
+            for (uint idx = 1; idx < n_values; ++idx) {
+                ti = times[idx];
+                xi[0] = x_values[idx];
+                dxi[0] = dx_values[idx];
+                updateObserverState(
+                    &ti,
+                    xi,
+                    dxi,
+                    auxi,
+                    times[idx] - times[idx - 1],
+                    times[idx] - times[0],
+                    &observer_state,
+                    &TEST_PARAMS
+                );
+                if (eventFunction(&ti, xi, dxi, auxi, &observer_state, &TEST_PARAMS)) {
+                    computeEventFeatures(&ti, xi, dxi, auxi, &observer_state, &TEST_PARAMS);
+                }
+            }
+
+            out[0] = observer_state.tUpTransition[0];
+            out[1] = observer_state.tDownTransition[0];
+            out[2] = observer_state.tUpTransition[1];
+            out[3] = observer_state.upDuration[2];
+            out[4] = observer_state.downDuration[2];
+            out[5] = (realtype)observer_state.eventcount;
+        }
+        """,
+        extra_options=(
+            "-DUSE_OBSERVER_NORMALIZED_SCHMITT_TRIGGER",
+            "-DN_VAR=1",
+            "-DN_AUX=0",
+            "-DN_STORE_EVENTS=4",
+        ),
+    )
+
+    # Thresholds: xUp = 2.0, xDown = 1.0, dxUp = 5.0, dxDown = -2.0.
+    # Cycle 1:
+    # - t=1: x crosses xUp=2.0 (x=3.0) slowly with dx=1.0 <= 5.0 -> must NOT trigger.
+    # - t=2: x=4.0 > 2.0 and dx rises from 1.0 to 9.0 -> crosses dxUp=5.0 at t=1.5!
+    # - t=4: x drops below xDown=1.0 (x=0.5) steeply with dx=-6.0 < -2.0 -> must NOT exit.
+    # - t=5: x=0.0 <= 1.0 and dx flattens from -6.0 to 2.0 -> crosses dxDown=-2.0 at t=4.5!
+    # Cycle 2:
+    # - t=6: x=3.0 > 2.0 slowly (dx=3.0 <= 5.0) -> wait.
+    # - t=7: x=6.0 > 2.0 and dx rises from 3.0 to 7.0 -> crosses dxUp=5.0 at t=6.5!
+    sample_times = np.array([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], dtype=np.float32)
+    x_values = np.array([0.5, 3.0, 4.0, 10.0, 0.5, 0.0, 3.0, 6.0], dtype=np.float32)
+    dx_values = np.array([0.5, 1.0, 9.0, 0.0, -6.0, 2.0, 3.0, 7.0], dtype=np.float32)
+    out = np.empty(6, dtype=np.float32)
+
+    time_buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.READ_ONLY | pyopencl.mem_flags.COPY_HOST_PTR, hostbuf=sample_times)
+    x_buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.READ_ONLY | pyopencl.mem_flags.COPY_HOST_PTR, hostbuf=x_values)
+    dx_buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.READ_ONLY | pyopencl.mem_flags.COPY_HOST_PTR, hostbuf=dx_values)
+    out_buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.WRITE_ONLY, out.nbytes)
+
+    program.run_normalized_schmitt_slope(
+        runtime.queue,
+        (1,),
+        None,
+        time_buffer,
+        x_buffer,
+        dx_buffer,
+        out_buffer,
+        np.uint32(len(sample_times)),
+    )
+    pyopencl.enqueue_copy(runtime.queue, out, out_buffer).wait()
+
+    np.testing.assert_allclose(
+        out,
+        np.array([1.5, 4.5, 6.5, 3.0, 2.0, 2.0], dtype=np.float32),
+        atol=1e-6,
+        rtol=0.0,
+    )
+
+
+@pytest.mark.parametrize(
     ("event_direction", "expected_times"),
     [
         (EventDirection.rising, np.array([1.5, 5.5], dtype=np.float32)),

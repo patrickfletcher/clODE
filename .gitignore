@@ -1,6 +1,8 @@
 # git ignore list
 
 # custom stuff
+.scratch/
+.local/
 */tmp/
 clode_rhs.cl
 docs-gen/

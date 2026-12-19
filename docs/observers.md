@@ -39,7 +39,7 @@ The threshold catalog is easiest to reason about as two independent axes: one th
 - `clode.Observer.threshold_crossing`: one-pass directional threshold crossing in the units of `event_var`
 - `clode.Observer.normalized_threshold_crossing`: two-pass directional threshold crossing where the same `threshold` field is interpreted as a warmup-derived fraction of the observed amplitude range
 - `clode.Observer.schmitt_trigger`: one-pass absolute Schmitt trigger with separate up/down boundaries in the units of `event_var`
-- `clode.Observer.normalized_schmitt_trigger`: two-pass Schmitt trigger where `x_up_threshold` and `x_down_threshold` are interpreted as warmup-derived fractions in `[0, 1]`
+- `clode.Observer.normalized_schmitt_trigger`: two-pass Schmitt trigger where `x_up_threshold` and `x_down_threshold` are interpreted as warmup-derived fractions in `[0, 1]`, with optional warmup-normalized slope gates `dx_up_threshold` and `dx_down_threshold` in `[0, 1]` (`None` disables)
 
 Threshold crossing and Schmitt triggering stay separate user-facing concepts even though equal up/down thresholds can collapse to a degenerate single-boundary case internally. They expose different readout bundles and answer different workflow questions.
 
@@ -88,7 +88,7 @@ integrator.set_observer_configuration(
 )
 ```
 
-`x_up_threshold` must be greater than or equal to `x_down_threshold`. Equality is allowed and collapses the hysteresis band to one shared boundary while keeping the Schmitt-style up/down readout streams.
+`x_up_threshold` must be greater than or equal to `x_down_threshold`. Equality is allowed and collapses the hysteresis band to one shared boundary while keeping the Schmitt-style up/down readout streams. When using `clode.Observer.normalized_schmitt_trigger`, optional `dx_up_threshold` and `dx_down_threshold` fractions in `[0, 1]` (`None` or legacy `0.0` disables) gate up-transitions on `dx > dx_up_threshold * dx_max` and down-transitions on `dx >= dx_down_threshold * dx_min` (waiting for a steep descent to flatten toward the trough). `clode.Observer.schmitt_trigger` stays value-only and rejects nonzero slope thresholds.
 
 Use `clode.LocalMaximumConfig` with `clode.Observer.local_max` for maxima-triggered extrema tracking:
 

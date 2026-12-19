@@ -69,9 +69,10 @@ Shared accepted-step history helpers (`K=2` and `K=3`, including per-variable va
 
 The current tree includes direct tests for:
 
-- semantic config round-trips for threshold and Schmitt families, including normalized Schmitt
+- semantic config round-trips for threshold and Schmitt families, including normalized Schmitt with optional slope gates (`dx_up_threshold`, `dx_down_threshold`)
 - Schmitt threshold validation (`x_up_threshold >= x_down_threshold`)
-- rejection of derivative-threshold compatibility knobs on semantic Schmitt families
+- rejection of derivative-threshold knobs on absolute `schmitt_trigger` and unit-interval validation on `normalized_schmitt_trigger`
+- exact downstate-integral coverage for Schmitt `active dip` across crossing boundaries and step sizes
 - normalized-threshold range validation and positive neighborhood radius validation
 - feature-name/readout expectations for threshold and Schmitt families
 - local-max three-sample timestamp refinement behavior

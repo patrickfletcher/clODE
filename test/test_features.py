@@ -1,4 +1,4 @@
-from math import cos, exp, pi, sqrt
+from math import acos, cos, exp, pi, sqrt
 from typing import List
 
 import numpy as np
@@ -756,3 +756,165 @@ def test_local_maximum_respects_min_amp_gate() -> None:
 
     assert output is not None
     assert int(output.get_var_count("event")) == 0
+
+
+@pytest.mark.parametrize(
+    ("observer", "x_up", "x_down"),
+    [
+        (clode.Observer.schmitt_trigger, -49.5, -50.5),
+        (clode.Observer.normalized_schmitt_trigger, 0.75, 0.25),
+    ],
+)
+def test_schmitt_active_dip_matches_exact_shifted_sine_across_step_sizes(
+    observer: clode.Observer,
+    x_up: float,
+    x_down: float,
+) -> None:
+    # Exact solution x(t) = -50 + sin(t) has downstate [7*pi/6, 13*pi/6] of width pi,
+    # exact downstate mean -50 - sqrt(3)/pi, and exact min -51 -> active dip = 1 - sqrt(3)/pi.
+    expected_active_dip = 1.0 - sqrt(3.0) / pi
+
+    for dtmax in (0.1, 0.5):
+        output = clode.FeatureSimulator(
+            rhs_equation=sine_curve,
+            variables={"x": -50.0},
+            parameters={"dilation": 1.0},
+            observer=observer,
+            observer_configuration=clode.SchmittTriggerConfig(
+                event_var="x",
+                feature_var="x",
+                x_up_threshold=x_up,
+                x_down_threshold=x_down,
+                min_amp=0.5,
+                max_event_count=16,
+            ),
+            stepper=clode.Stepper.dormand_prince,
+            dt=0.1,
+            dtmax=dtmax,
+            t_span=(0.0, 10 * pi),
+            **device_kwargs_for_tests(),
+        ).features()
+
+        assert output is not None
+        np.testing.assert_allclose(
+            output.get_var_min("active dip"),
+            expected_active_dip,
+            atol=3e-2,
+            rtol=0.0,
+        )
+        np.testing.assert_allclose(
+            output.get_var_max("active dip"),
+            expected_active_dip,
+            atol=3e-2,
+            rtol=0.0,
+        )
+        np.testing.assert_allclose(
+            output.get_var_mean("active dip"),
+            expected_active_dip,
+            atol=3e-2,
+            rtol=0.0,
+        )
+
+
+def test_normalized_schmitt_trigger_slope_thresholds_match_exact_sine() -> None:
+    # On x(t) = sin(t), dx(t) = cos(t), x in [-1, 1], dx in [-1, 1]:
+    # - x_up=0.25 -> xUp=-0.5, dx_up=0.95 -> dxUp=0.95 (crossed later at 2*pi - acos(0.95))
+    # - x_down=0.20 -> xDown=-0.6, dx_down=0.5 -> dxDown=-0.5 (flattened later at 4*pi/3)
+    t_up_offset = acos(0.95)
+    expected_up_times = np.array(
+        [2 * pi - t_up_offset, 4 * pi - t_up_offset],
+        dtype=np.float64,
+    )
+    expected_down_times = np.array(
+        [10 * pi / 3, 16 * pi / 3],
+        dtype=np.float64,
+    )
+    expected_up_duration = 4 * pi / 3 + t_up_offset
+    expected_down_duration = 2 * pi / 3 - t_up_offset
+    expected_active_dip = 1.0 - 1.45 / expected_down_duration
+
+    config_output = clode.FeatureSimulator(
+        rhs_equation=sine_curve_with_dx_aux,
+        variables={"x": 0.0},
+        parameters={"dilation": 1.0},
+        aux=["dx"],
+        observer=clode.Observer.normalized_schmitt_trigger,
+        observer_configuration=clode.SchmittTriggerConfig(
+            event_var="x",
+            feature_var="x",
+            x_up_threshold=0.25,
+            x_down_threshold=0.20,
+            dx_up_threshold=0.95,
+            dx_down_threshold=0.5,
+            min_amp=0.5,
+            max_event_count=8,
+            max_event_timestamps=2,
+        ),
+        stepper=clode.Stepper.rk4,
+        dt=0.05,
+        dtmax=0.05,
+        t_span=(0.0, 6 * pi),
+        **device_kwargs_for_tests(),
+    ).features()
+
+    compat_output = clode.FeatureSimulator(
+        rhs_equation=sine_curve_with_dx_aux,
+        variables={"x": 0.0},
+        parameters={"dilation": 1.0},
+        aux=["dx"],
+        observer=clode.Observer.normalized_schmitt_trigger,
+        event_var="x",
+        feature_var="x",
+        observer_x_up_thresh=0.25,
+        observer_x_down_thresh=0.20,
+        observer_dx_up_thresh=0.95,
+        observer_dx_down_thresh=0.5,
+        observer_min_x_amp=0.5,
+        observer_max_event_count=8,
+        observer_max_event_timestamps=2,
+        stepper=clode.Stepper.rk4,
+        dt=0.05,
+        dtmax=0.05,
+        t_span=(0.0, 6 * pi),
+        **device_kwargs_for_tests(),
+    ).features()
+
+    assert config_output is not None
+    assert compat_output is not None
+    for output in (config_output, compat_output):
+        np.testing.assert_allclose(
+            np.asarray(output.get_timestamps("up"), dtype=np.float64),
+            expected_up_times,
+            atol=3e-2,
+            rtol=0.0,
+        )
+        np.testing.assert_allclose(
+            np.asarray(output.get_timestamps("down"), dtype=np.float64),
+            expected_down_times,
+            atol=3e-2,
+            rtol=0.0,
+        )
+        np.testing.assert_allclose(
+            output.get_var_mean("period"),
+            2 * pi,
+            atol=3e-2,
+            rtol=0.0,
+        )
+        np.testing.assert_allclose(
+            output.get_var_mean("up duration"),
+            expected_up_duration,
+            atol=3e-2,
+            rtol=0.0,
+        )
+        np.testing.assert_allclose(
+            output.get_var_mean("down duration"),
+            expected_down_duration,
+            atol=3e-2,
+            rtol=0.0,
+        )
+        np.testing.assert_allclose(
+            output.get_var_mean("active dip"),
+            expected_active_dip,
+            atol=3e-2,
+            rtol=0.0,
+        )

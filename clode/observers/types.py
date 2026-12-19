@@ -41,8 +41,7 @@ _DEFAULT_NHOOD_RADIUS = 0.05
 # Schmitt trigger observers
 _DEFAULT_X_UP_THRESHOLD = 0.3
 _DEFAULT_X_DOWN_THRESHOLD = 0.2
-# Derivative thresholds remain part of ObserverParams for compatibility plumbing,
-# but semantic Schmitt observers do not use them.
+# Optional slope gates for Observer.normalized_schmitt_trigger (0.0 disables).
 _DEFAULT_DX_UP_THRESHOLD = 0.0
 _DEFAULT_DX_DOWN_THRESHOLD = 0.0
 
@@ -219,12 +218,19 @@ class ThresholdCrossingConfig:
 
 @dataclass(frozen=True, slots=True)
 class SchmittTriggerConfig:
-    """Semantic config for the lean absolute and normalized Schmitt families."""
+    """Semantic config for the absolute and normalized Schmitt families.
+
+    `dx_up_threshold` and `dx_down_threshold` are optional warmup-normalized
+    slope gates supported only by `Observer.normalized_schmitt_trigger`.
+    `None` (or legacy `0.0`) disables the corresponding slope gate.
+    """
 
     event_var: str = ""
     feature_var: str = ""
     x_up_threshold: float = _DEFAULT_X_UP_THRESHOLD
     x_down_threshold: float = _DEFAULT_X_DOWN_THRESHOLD
+    dx_up_threshold: float | None = None
+    dx_down_threshold: float | None = None
     min_amp: float = _DEFAULT_MIN_AMP
     max_event_count: int = _DEFAULT_MAX_EVENT_COUNT
     max_event_timestamps: int = _DEFAULT_MAX_EVENT_TIMESTAMPS
@@ -245,6 +251,22 @@ class SchmittTriggerConfig:
         )
         object.__setattr__(self, "x_up_threshold", float(self.x_up_threshold))
         object.__setattr__(self, "x_down_threshold", float(self.x_down_threshold))
+        object.__setattr__(
+            self,
+            "dx_up_threshold",
+            _normalize_optional_dx_threshold(
+                self.dx_up_threshold,
+                parameter_name="dx_up_threshold",
+            ),
+        )
+        object.__setattr__(
+            self,
+            "dx_down_threshold",
+            _normalize_optional_dx_threshold(
+                self.dx_down_threshold,
+                parameter_name="dx_down_threshold",
+            ),
+        )
         object.__setattr__(self, "min_amp", float(self.min_amp))
         object.__setattr__(self, "max_event_count", int(self.max_event_count))
         object.__setattr__(self, "max_event_timestamps", int(self.max_event_timestamps))
@@ -280,8 +302,16 @@ class SchmittTriggerConfig:
             min_amp=self.min_amp,
             x_up_threshold=self.x_up_threshold,
             x_down_threshold=self.x_down_threshold,
-            dx_up_threshold=_DEFAULT_DX_UP_THRESHOLD,
-            dx_down_threshold=_DEFAULT_DX_DOWN_THRESHOLD,
+            dx_up_threshold=(
+                _DEFAULT_DX_UP_THRESHOLD
+                if self.dx_up_threshold is None
+                else self.dx_up_threshold
+            ),
+            dx_down_threshold=(
+                _DEFAULT_DX_DOWN_THRESHOLD
+                if self.dx_down_threshold is None
+                else self.dx_down_threshold
+            ),
         )
 
     @classmethod
@@ -303,6 +333,16 @@ class SchmittTriggerConfig:
             ),
             x_up_threshold=observer_params.x_up_threshold,
             x_down_threshold=observer_params.x_down_threshold,
+            dx_up_threshold=(
+                None
+                if observer_params.dx_up_threshold == _DEFAULT_DX_UP_THRESHOLD
+                else observer_params.dx_up_threshold
+            ),
+            dx_down_threshold=(
+                None
+                if observer_params.dx_down_threshold == _DEFAULT_DX_DOWN_THRESHOLD
+                else observer_params.dx_down_threshold
+            ),
             min_amp=observer_params.min_amp,
             max_event_count=observer_params.max_event_count,
             max_event_timestamps=observer_params.max_event_timestamps,
@@ -836,18 +876,19 @@ def _validate_observer_params_for_observer(
         return
 
     if observer in (Observer.schmitt_trigger, Observer.normalized_schmitt_trigger):
-        if (
-            observer_params.dx_up_threshold != _DEFAULT_DX_UP_THRESHOLD
-            or observer_params.dx_down_threshold != _DEFAULT_DX_DOWN_THRESHOLD
-        ):
-            raise ValueError(
-                "Semantic Schmitt observers do not support dx thresholds. "
-                "Use value thresholds only for semantic Schmitt observers."
-            )
         if observer_params.x_up_threshold < observer_params.x_down_threshold:
             raise ValueError(
                 "Schmitt observers require x_up_threshold >= x_down_threshold"
             )
+        if observer is Observer.schmitt_trigger:
+            if (
+                observer_params.dx_up_threshold != _DEFAULT_DX_UP_THRESHOLD
+                or observer_params.dx_down_threshold != _DEFAULT_DX_DOWN_THRESHOLD
+            ):
+                raise ValueError(
+                    "Observer.schmitt_trigger does not support dx thresholds. "
+                    "Use Observer.normalized_schmitt_trigger for normalized slope thresholds."
+                )
         if observer is Observer.normalized_schmitt_trigger:
             _require_unit_interval(
                 observer_params.x_up_threshold,
@@ -856,6 +897,14 @@ def _validate_observer_params_for_observer(
             _require_unit_interval(
                 observer_params.x_down_threshold,
                 parameter_name="x_down_threshold",
+            )
+            _require_unit_interval(
+                observer_params.dx_up_threshold,
+                parameter_name="dx_up_threshold",
+            )
+            _require_unit_interval(
+                observer_params.dx_down_threshold,
+                parameter_name="dx_down_threshold",
             )
         return
 
@@ -868,6 +917,20 @@ def _validate_observer_params_for_observer(
             observer_params.nhood_radius,
             parameter_name="radius",
         )
+
+
+def _normalize_optional_dx_threshold(
+    value: float | None,
+    *,
+    parameter_name: str,
+) -> float | None:
+    if value is None:
+        return None
+    normalized = float(value)
+    _require_unit_interval(normalized, parameter_name=parameter_name)
+    if normalized == _DEFAULT_DX_UP_THRESHOLD:
+        return None
+    return normalized
 
 
 def _require_unit_interval(value: float, *, parameter_name: str) -> None:

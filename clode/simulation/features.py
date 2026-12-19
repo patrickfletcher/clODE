@@ -127,10 +127,10 @@ class FeatureSimulator(Simulator):
 				observers.
 			observer_x_up_thresh: Rising value threshold for threshold observers.
 			observer_x_down_thresh: Falling value threshold for threshold observers.
-			observer_dx_up_thresh: Compatibility derivative threshold used by the
-				legacy compatibility observer parameters surface.
-			observer_dx_down_thresh: Compatibility derivative threshold used by the
-				legacy compatibility observer parameters surface.
+			observer_dx_up_thresh: Optional rising slope threshold fraction in
+				`[0, 1]` for `Observer.normalized_schmitt_trigger` (`0.0` disables).
+			observer_dx_down_thresh: Optional falling slope threshold fraction in
+				`[0, 1]` for `Observer.normalized_schmitt_trigger` (`0.0` disables).
 			observer_eps_dx: Derivative tolerance used near threshold crossings.
 			observer_parameters: Optional public compatibility bundle. When
 				provided, it overrides the individual `observer_*` compatibility
@@ -306,10 +306,10 @@ class FeatureSimulator(Simulator):
 			nhood_radius: Neighborhood radius for neighborhood-based observers.
 			x_up_threshold: Rising value threshold for threshold observers.
 			x_down_threshold: Falling value threshold for threshold observers.
-			dx_up_threshold: Compatibility derivative threshold used by the
-				legacy compatibility observer parameters surface.
-			dx_down_threshold: Compatibility derivative threshold used by the
-				legacy compatibility observer parameters surface.
+			dx_up_threshold: Optional rising slope threshold fraction in `[0, 1]`
+				for `Observer.normalized_schmitt_trigger` (`0.0` disables).
+			dx_down_threshold: Optional falling slope threshold fraction in `[0, 1]`
+				for `Observer.normalized_schmitt_trigger` (`0.0` disables).
 			eps_dx: Derivative tolerance used near threshold crossings.
 		"""
 		resolved_observer_params = _resolve_observer_params(
