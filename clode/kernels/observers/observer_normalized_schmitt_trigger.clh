@@ -57,9 +57,6 @@ struct ObserverState_normalized_schmitt_trigger {
     realtype elapsedAtChunkStart;
     realtype elapsedAtChunkStartCorrection;
     realtype elapsedThisDown;
-    realtype fVarDownstateIntegral;
-    realtype fVarDownstateIntegralCorrection;
-    realtype pendingDownDt;
     realtype elapsedLastEvent;
     realtype xLastMin;
 
@@ -150,9 +147,6 @@ static inline void initializeObserverState(realtype *ti, realtype xi[], realtype
     od->elapsedAtChunkStart = ZERO;
     od->elapsedAtChunkStartCorrection = ZERO;
     od->elapsedThisDown = ZERO;
-    od->fVarDownstateIntegral = ZERO;
-    od->fVarDownstateIntegralCorrection = ZERO;
-    od->pendingDownDt = ZERO;
     od->elapsedLastEvent = ZERO;
     od->xLastMin = BIG_REAL;
 
@@ -267,6 +261,7 @@ static inline bool eventFunction(realtype *ti, realtype xi[], realtype dxi[], re
 
 static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
     (void)ti;
+    (void)xi;
     (void)dxi;
     (void)auxi;
 
@@ -282,21 +277,7 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
             elapsedThisDown,
             ZERO
         );
-        const realtype fVarAtDown = linearInterpByFraction(
-            od->xbuffer[op->fVarIx * 3 + 1],
-            od->xbuffer[op->fVarIx * 3 + 2],
-            alpha
-        );
         od->elapsedThisDown = elapsedThisDown;
-        od->fVarDownstateIntegral = ZERO;
-        od->fVarDownstateIntegralCorrection = ZERO;
-        compensatedIntegrateConstant(
-            &od->fVarDownstateIntegral,
-            &od->fVarDownstateIntegralCorrection,
-            od->elapsedbuffer[2] - elapsedThisDown,
-            RCONST(0.5) * (fVarAtDown + xi[op->fVarIx])
-        );
-        od->pendingDownDt = ZERO;
         od->inUpstate = 0;
 #if N_STORE_EVENTS > 0
         if (od->eventcount > 0 && od->eventcount <= N_STORE_EVENTS) {
@@ -340,13 +321,6 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
         od->xbuffer[op->fVarIx * 3 + 2],
         alpha
     );
-    compensatedIntegrateConstant(
-        &od->fVarDownstateIntegral,
-        &od->fVarDownstateIntegralCorrection,
-        elapsedThisEvent - od->elapsedbuffer[1],
-        RCONST(0.5) * (od->xbuffer[op->fVarIx * 3 + 1] + fVarAtUp)
-    );
-    od->pendingDownDt = ZERO;
 
 #if N_STORE_EVENTS > 0
     if (od->eventcount <= N_STORE_EVENTS) {
@@ -392,11 +366,7 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
         od->duty[1] = fmin(thisDuty, od->duty[1]);
         runningMean(&od->duty[2], thisDuty, nPeriods);
 
-        realtype thisActiveDip = meanFromCompensatedIntegral(
-            od->fVarDownstateIntegral,
-            od->fVarDownstateIntegralCorrection,
-            thisDownDuration
-        ) - od->xLastMin;
+        realtype thisActiveDip = fVarAtUp - od->xLastMin;
         od->activeDip[0] = fmax(thisActiveDip, od->activeDip[0]);
         od->activeDip[1] = fmin(thisActiveDip, od->activeDip[1]);
         runningMean(&od->activeDip[2], thisActiveDip, nPeriods);
@@ -484,21 +454,6 @@ static inline void updateObserverState(realtype *ti, realtype xi[], realtype dxi
         }
         realtype elapsedThisMin;
         localMinimumFromThreeSamples(thisElapsedBuffer, thisXbuffer, &elapsedThisMin, &od->xLastMin);
-    }
-
-    if (!od->inUpstate) {
-        // Defer integrating the current step until the next step confirms no
-        // up-crossing truncated it, so the downstate integral spans exactly
-        // [elapsedThisDown, elapsedThisEvent].
-        if (od->pendingDownDt > ZERO) {
-            compensatedIntegrateConstant(
-                &od->fVarDownstateIntegral,
-                &od->fVarDownstateIntegralCorrection,
-                od->pendingDownDt,
-                RCONST(0.5) * (od->xbuffer[op->fVarIx * 3 + 0] + od->xbuffer[op->fVarIx * 3 + 1])
-            );
-        }
-        od->pendingDownDt = stepDt;
     }
 }
 

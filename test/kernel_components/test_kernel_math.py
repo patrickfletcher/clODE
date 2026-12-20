@@ -647,7 +647,7 @@ def test_schmitt_observer_kernels_store_up_and_down_transitions_in_event_feature
         ("USE_OBSERVER_NORMALIZED_SCHMITT_TRIGGER", 0.25, 0.1875, True),
     ],
 )
-def test_schmitt_active_dip_downstate_integral_excludes_up_crossing_overshoot(
+def test_schmitt_active_dip_measures_up_transition_value_minus_last_min(
     build_define: str,
     x_up_threshold: float,
     x_down_threshold: float,
@@ -762,15 +762,10 @@ def test_schmitt_active_dip_downstate_integral_excludes_up_crossing_overshoot(
     )
     pyopencl.enqueue_copy(runtime.queue, out, out_buffer).wait()
 
-    # Exact piecewise-linear integral on [3.5, 9.5] (duration = 6.0):
-    # [3.5, 4.0]: 0.5 * (-55 + -60) / 2 = -28.75
-    # [4.0, 5.0]: 1.0 * (-60 + -70) / 2 = -65.0
-    # [5.0, 6.0]: 1.0 * (-70 + -60) / 2 = -65.0
-    # [6.0, 9.0]: 3.0 * (-60)           = -180.0
-    # [9.0, 9.5]: 0.5 * (-60 + -50) / 2 = -27.5
-    # Total integral = -366.25, mean = -366.25 / 6.0, xLastMin = -70.0.
+    # Exact up-transition value on [9, 13] at alpha = 0.125 is fVarAtUp = -50.0,
+    # and the local minimum at t = 5.0 is xLastMin = -70.0 -> activeDip = 20.0.
     expected_down_duration = 6.0
-    expected_active_dip = (-366.25 / 6.0) - (-70.0)
+    expected_active_dip = -50.0 - (-70.0)
     assert out[3] == pytest.approx(2.0)
     assert out[0] == pytest.approx(expected_down_duration, abs=1e-5)
     assert out[2] == pytest.approx(-70.0, abs=1e-5)

@@ -196,7 +196,7 @@ The following table shows which readouts are available for each observer family:
 - **Period**: Time between consecutive events. Meaning varies by family (inter-maxima interval for `local_max`, inter-exit time for `normalized_neighborhood_return`, etc.). Accuracy depends on event-detection strategy and oscillation regularity.
 - **Amplitude**: Measured as `local_max_value - last_local_min_value` on each family's extrema-tracking channel. Threshold, Schmitt, and neighborhood-return use `feature_var`; `local_max` uses its one resolved extrema channel.
 - **Peak count**: Number of local maxima detected between consecutive events. Only available for observers that track local extrema.
-- **Schmitt-specific readouts**: Semantic Schmitt families now expose `up duration`, `down duration`, `duty`, and `active dip` in addition to transition times and event counts. `active dip` is the mean feature-channel value during the down state minus the last local minimum.
+- **Schmitt-specific readouts**: Semantic Schmitt families now expose `up duration`, `down duration`, `duty`, and `active dip` in addition to transition times and event counts. `active dip` is the interpolated feature-channel value at the up-transition minus the last local minimum.
 - **Trajectory summary statistics**: Observed extrema (`max`, `min`) and time-integrated mean for each state variable and auxiliary.
 
 **Semantic families** (current):

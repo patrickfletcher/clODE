@@ -770,9 +770,9 @@ def test_schmitt_active_dip_matches_exact_shifted_sine_across_step_sizes(
     x_up: float,
     x_down: float,
 ) -> None:
-    # Exact solution x(t) = -50 + sin(t) has downstate [7*pi/6, 13*pi/6] of width pi,
-    # exact downstate mean -50 - sqrt(3)/pi, and exact min -51 -> active dip = 1 - sqrt(3)/pi.
-    expected_active_dip = 1.0 - sqrt(3.0) / pi
+    # Exact solution x(t) = -50 + sin(t) crosses xUp = -49.5 on the up-transition
+    # with local minimum -51.0 -> exact active dip = -49.5 - (-51.0) = 1.5.
+    expected_active_dip = 1.5
 
     for dtmax in (0.1, 0.5):
         output = clode.FeatureSimulator(
@@ -831,7 +831,8 @@ def test_normalized_schmitt_trigger_slope_thresholds_match_exact_sine() -> None:
     )
     expected_up_duration = 4 * pi / 3 + t_up_offset
     expected_down_duration = 2 * pi / 3 - t_up_offset
-    expected_active_dip = 1.0 - 1.45 / expected_down_duration
+    # At t_up = 2*pi - acos(0.95), sin(t_up) = -sqrt(1 - 0.95^2), while xLastMin = -1.0.
+    expected_active_dip = 1.0 - sqrt(1.0 - 0.95 * 0.95)
 
     config_output = clode.FeatureSimulator(
         rhs_equation=sine_curve_with_dx_aux,
