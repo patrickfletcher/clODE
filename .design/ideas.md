@@ -95,3 +95,4 @@ Format:
 Temporary holding area for rough notes. Process this section with the `design-ideas-inbox` skill when routing items into the maintained `.design` framework.
 
 - Support using aux vars as event/feature var in observers
+- Strict OpenCL compilers (e.g. Intel CPU OpenCL 3.1) reject zero-length struct arrays (`N_STORE_EVENTS=0` or `N_AUX=0`) in the six non-summary observer headers (`clode/kernels/observers/observer_*.clh`); revisit during host/observer state refactor

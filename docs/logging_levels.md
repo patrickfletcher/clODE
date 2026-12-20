@@ -33,6 +33,8 @@ That sets `PYOPENCL_COMPILER_OUTPUT=1`, which tells PyOpenCL to surface compiler
 
 If you keep `capture_warnings=True` (the default), Python warnings such as `pyopencl.CompilerWarning` are routed through logging as well.
 
+Some OpenCL drivers emit informational build logs even when kernels compile cleanly — for example, NVIDIA CUDA's `overriding noinline attribute` kernel notice on uncached builds, or Intel CPU OpenCL's build-progress and vectorization remarks — which cause PyOpenCL to raise `CompilerWarning: Non-empty compiler output encountered`. Set `PYOPENCL_COMPILER_OUTPUT=1` (or `compiler_output=True`) to inspect the full log and verify there are no warnings from your RHS; if you want to silence verified benign driver output in your own code, filter `pyopencl.CompilerWarning` with Python's `warnings.filterwarnings(...)`.
+
 clODE also logs whether the selected device reports PyOpenCL source-build cache support when debug logging is enabled.
 
 PyOpenCL already owns the main build-diagnostics switches, so prefer its native controls when debugging compilation:

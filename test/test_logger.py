@@ -66,6 +66,7 @@ def test_print_devices_reports_visible_opencl_devices(capfd):
 
 def test_configure_logging_routes_clode_records_and_pyopencl_warnings(monkeypatch):
     stream = io.StringIO()
+    previous_compiler_output = os.environ.get("PYOPENCL_COMPILER_OUTPUT")
 
     try:
         monkeypatch.delenv("PYOPENCL_COMPILER_OUTPUT", raising=False)
@@ -88,6 +89,10 @@ def test_configure_logging_routes_clode_records_and_pyopencl_warnings(monkeypatc
         assert "compiler output available" in output
         assert os.environ["PYOPENCL_COMPILER_OUTPUT"] == "1"
     finally:
+        if previous_compiler_output is None:
+            os.environ.pop("PYOPENCL_COMPILER_OUTPUT", None)
+        else:
+            os.environ["PYOPENCL_COMPILER_OUTPUT"] = previous_compiler_output
         _reset_logging_state()
 
 
