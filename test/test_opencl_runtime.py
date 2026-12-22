@@ -15,6 +15,7 @@ import clode
 pyopencl = pytest.importorskip("pyopencl")
 
 from clode._opencl import BuildError, KernelKind, OpenCLRuntime, Precision, ProblemShape, SourceBuilder
+from clode._opencl.executors import _feature_local_size
 from clode._opencl.runtime import _selection_sort_key
 from clode.runtime.selection import RuntimeSelection
 from clode.problem._core import load_rhs_source
@@ -146,6 +147,28 @@ def test_runtime_warns_about_selected_pocl_72_cpu(
     assert [w.category for w in caught] == ([RuntimeWarning] if warns else [])
     if warns:
         assert "PoCL 7.2" in str(caught[0].message)
+
+
+def test_normalized_schmitt_work_group_override_is_driver_specific(monkeypatch) -> None:
+    observer = "normalized_schmitt_trigger"
+    cpu = SimpleNamespace(
+        type=int(clode.CLDeviceType.DEVICE_TYPE_CPU),
+        vendor_id=0x8086,
+        driver_version="2022.13.3.0.16_160000",
+    )
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert _feature_local_size(cpu, observer, 256) == (8,)
+    assert _feature_local_size(cpu, observer, 255) == (1,)
+    assert _feature_local_size(cpu, "schmitt_trigger", 256) is None
+    for change in (
+        dict(driver_version="other"),
+        dict(vendor_id=0x10DE),
+        dict(type=int(clode.CLDeviceType.DEVICE_TYPE_GPU)),
+    ):
+        other = SimpleNamespace(**(vars(cpu) | change))
+        assert _feature_local_size(other, observer, 256) is None
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert _feature_local_size(cpu, observer, 256) is None
 
 
 def test_opencl_runtime_from_selection_accepts_explicit_device_id() -> None:
