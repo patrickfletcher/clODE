@@ -1334,6 +1334,101 @@ def test_local_max_observer_kernel_uses_three_sample_extremum_helpers() -> None:
     )
 
 
+def test_schmitt_up_keeps_previous_trough_when_next_trough_is_in_same_step() -> None:
+    runtime = OpenCLRuntime.create(**_explicit_runtime_kwargs())
+    program = _build_program(
+        runtime,
+        """
+        #include "clODE_utilities.cl"
+        #include "observers.cl"
+        __constant struct ObserverRuntimeSettings params = {
+            0, 1, 10, 0, 0, 0, 0, 0, -0.5f, 0, 0, 0
+        };
+        __kernel void probe(__global realtype *out) {
+            ObserverState s;
+            realtype t = ZERO, x[] = {-1, 2}, dx[] = {0, -1}, aux[] = {0};
+            initializeObserverState(&t, x, dx, aux, &s, &params);
+            initializeEventDetector(&t, x, dx, aux, &s, &params);
+            const realtype trigger[] = {1, -1, -1, -1, -1, 1, -1, 1};
+            const realtype values[] = {1, -2, 1, 3.0625f, .5625f, .0625f, 1.5625f, 5.0625f};
+            const realtype slopes[] = {-1, 0, 1, -3.5f, -1.5f, .5f, 2.5f, 4.5f};
+            for (int j = 0; j < 8; ++j) {
+                t = j + 1;
+                x[0] = trigger[j];
+                x[1] = values[j];
+                dx[1] = slopes[j];
+                updateObserverState(&t, x, dx, aux, ONE, t, &s, &params);
+                if (eventFunction(&t, x, dx, aux, &s, &params))
+                    computeEventFeatures(&t, x, dx, aux, &s, &params);
+                if (j == 5)
+                    out[1] = s.activeDip[2];  // First complete period, before the next up.
+            }
+            out[0] = s.eventcount;
+            for (int k = 0; k < 3; ++k)
+                out[2+k] = s.activeDip[k];
+        }
+        """,
+        extra_options=("-DUSE_OBSERVER_SCHMITT_TRIGGER", "-DN_VAR=2",
+                       "-DN_AUX=0", "-DN_STORE_EVENTS=0"),
+    )
+    out = np.empty(5, dtype=np.float32)
+    buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.WRITE_ONLY, out.nbytes)
+    program.probe(runtime.queue, (1,), None, buffer)
+    pyopencl.enqueue_copy(runtime.queue, out, buffer).wait()
+    # Ups at 0.5, 5.5 and 7.5. The dip at 5.5 uses -2 at t=2.
+    # The next trough (0 at t=5.75) must wait for the up at 7.5.
+    np.testing.assert_allclose(out, [3, 2.3125, 3.3125, 2.3125, 2.8125])
+
+
+def test_neighborhood_exit_assigns_a_peak_by_fraction_including_ties() -> None:
+    runtime = OpenCLRuntime.create(**_explicit_runtime_kwargs())
+    program = _build_program(
+        runtime,
+        """
+        #include "clODE_utilities.cl"
+        #include "observers.cl"
+
+        __constant struct ObserverRuntimeSettings params[] = {
+            {0,0,10,0,0,0,0.03125f,  0,0.625f,0,0,0},
+            {0,0,10,0,0,0,0.046875f, 0,0.625f,0,0,0},
+            {0,0,10,0,0,0,0.0546875f,0,0.625f,0,0,0}
+        };
+        __kernel void probe(__global realtype *out) {
+            const int i = get_global_id(0);
+            __constant const struct ObserverRuntimeSettings *op = &params[i];
+            ObserverState s;
+            realtype t = ZERO, x[] = {ONE}, dx[] = {-ONE}, aux[] = {ZERO};
+            initializeObserverState(&t, x, dx, aux, &s, op);
+            s.xWarmupMin = s.xTrajectoryMin[0] = -2;
+            s.xWarmupMax = s.xTrajectoryMax[0] = 2;
+            initializeEventDetector(&t, x, dx, aux, &s, op);
+            const realtype values[] = {0, -1.25f, 0, 0.25f};
+            const realtype slopes[] = {-1, -0.5f, 0.75f, -0.25f};
+            for (int j = 0; j < 4; ++j) {
+                t = j + 1;
+                x[0] = values[j];
+                dx[0] = slopes[j];
+                updateObserverState(&t, x, dx, aux, ONE, t, &s, op);
+                if (eventFunction(&t, x, dx, aux, &s, op))
+                    computeEventFeatures(&t, x, dx, aux, &s, op);
+            }
+            out[4*i] = s.eventcount;
+            out[4*i+1] = s.elapsedLastEvent;
+            out[4*i+2] = s.nMaxima[2];
+            out[4*i+3] = s.thisNMaxima;
+        }
+        """,
+        extra_options=("-DUSE_OBSERVER_NORMALIZED_NEIGHBORHOOD_RETURN", "-DN_VAR=1",
+                       "-DN_AUX=0", "-DN_STORE_EVENTS=0"),
+    )
+    out = np.empty((3, 4), dtype=np.float32)
+    buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.WRITE_ONLY, out.nbytes)
+    program.probe(runtime.queue, (3,), None, buffer)
+    pyopencl.enqueue_copy(runtime.queue, out, buffer).wait()
+    # The peak is at 3.75. Vary only the radius to move the second exit.
+    np.testing.assert_allclose(out, [[2, 3.5, 0, 1], [2, 3.75, 1, 0], [2, 3.875, 1, 0]])
+
+
 def test_neighborhood_return_observer_kernel_interpolates_exit_events() -> None:
     runtime = OpenCLRuntime.create(**_explicit_runtime_kwargs())
     program = _build_program(

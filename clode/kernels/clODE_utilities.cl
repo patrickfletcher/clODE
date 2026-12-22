@@ -149,7 +149,7 @@ other notes
 
 // compensated summation
 
-// Neumaier’s algorithm for summation - avoid loss of precision in accumulators.
+// Neumaierâ€™s algorithm for summation - avoid loss of precision in accumulators.
 // The caller owns both the running sum and the correction term so kernels can
 // adopt compensation selectively without introducing a larger state object.
 static inline void compensatedSumAdd(realtype *sum, realtype *correction, realtype newValue) {
@@ -395,53 +395,92 @@ static inline void quadraticInterpVertex(realtype t[], realtype y[], realtype *t
 	*yv = b0 + b1 * (*tv - t[0]) + b2 * (*tv - t[0]) * (*tv - t[1]);
 }
 
-static inline bool quadraticInterpVertexBounded(realtype t[], realtype y[], realtype *tv, realtype *yv) {
-	realtype dt10 = t[1] - t[0];
-	realtype dt20 = t[2] - t[0];
-	realtype dt21 = t[2] - t[1];
-	if (dt10 == ZERO || dt20 == ZERO || dt21 == ZERO)
-		return false;
+// A reversal belongs to the last accepted step. The older sample can
+// confirm an isolated zero, but it cannot supply the time of a later turn.
+typedef struct {
+    int kind;  // +1 maximum, -1 minimum, 0 no reversal
+    realtype fraction;
+    realtype value;
+} ObserverTurn;
 
-	realtype b0 = y[0];
-	realtype b1 = (y[1] - b0) / dt10;
-	realtype b2 = (y[2] - b0 - b1 * dt20) / (dt20 * dt21);
-	if (fabs(b2) <= UNIT_ROUNDOFF)
-		return false;
-
-	realtype candidateT = -(b1 - b2 * (t[0] + t[1])) / (RCONST(2.0) * b2);
-	if (candidateT < t[0] || candidateT > t[2])
-		return false;
-
-	realtype candidateY = b0 + b1 * (candidateT - t[0]) + b2 * (candidateT - t[0]) * (candidateT - t[1]);
-	*tv = candidateT;
-	*yv = candidateY;
-	return true;
+static inline int observerTurnKind(const realtype *slope, unsigned int steps) {
+    if (steps == 0)
+        return 0;
+    realtype before = slope[1];
+    if (before == ZERO && steps > 1)
+        before = slope[0];
+    if (before > ZERO && slope[2] < ZERO)
+        return 1;
+    if (before < ZERO && slope[2] > ZERO)
+        return -1;
+    return 0;
 }
 
-static inline void localMaximumFromThreeSamples(realtype t[], realtype y[], realtype *tMax, realtype *yMax) {
-	int index = array_argmax(y, 3);
-	*tMax = t[index];
-	*yMax = y[index];
-
-	realtype candidateT;
-	realtype candidateY;
-	if (quadraticInterpVertexBounded(t, y, &candidateT, &candidateY) && candidateY >= *yMax) {
-		*tMax = candidateT;
-		*yMax = candidateY;
-	}
+// Fit y(u) = y1 + u*(delta + q*(u-1)) on the latest step u in [0,1].
+// The first secant can span a different duration. Avoid forming sums of
+// large absolute times, or comparing a dimensional curvature to epsilon.
+static inline realtype observerQuadraticCoefficient(
+    realtype previousDt, realtype dt, realtype previousDelta, realtype delta
+) {
+    return (delta - previousDelta * (dt / previousDt)) * (dt / (previousDt + dt));
 }
 
-static inline void localMinimumFromThreeSamples(realtype t[], realtype y[], realtype *tMin, realtype *yMin) {
-	int index = array_argmin(y, 3);
-	*tMin = t[index];
-	*yMin = y[index];
+static inline ObserverTurn observerLocateTurn(
+    int kind, const realtype *time, const realtype *x, const realtype *slope,
+    unsigned int steps
+) {
+    ObserverTurn turn = {kind, ZERO, x[1]};
+    if (slope[1] == ZERO)
+        return turn;
 
-	realtype candidateT;
-	realtype candidateY;
-	if (quadraticInterpVertexBounded(t, y, &candidateT, &candidateY) && candidateY <= *yMin) {
-		*tMin = candidateT;
-		*yMin = candidateY;
-	}
+    const realtype dt = time[2] - time[1];
+    const realtype delta = x[2] - x[1];
+    if (kind * delta > ZERO) {
+        turn.fraction = ONE;
+        turn.value = x[2];
+    }
+    if (dt <= ZERO || !isfinite(delta))
+        return turn;
+
+    if (steps > 1 && time[1] > time[0]) {
+        const realtype q = observerQuadraticCoefficient(
+            time[1] - time[0], dt, x[1] - x[0], delta
+        );
+        // Accept a vertex on either endpoint as well as in the interior.
+        // The curvature must have the right sign and be nonzero.
+        if (isfinite(q) && q != ZERO && -kind * q >= fabs(delta)) {
+            const realtype u = RCONST(0.5) * (ONE - delta / q);
+            const realtype value = x[1] + RCONST(0.5) * u * (delta - q);
+            if (isfinite(value) && kind * (value - turn.value) >= ZERO) {
+                turn.fraction = u;
+                turn.value = value;
+                return turn;
+            }
+        }
+    }
+
+    // First step or an unsuitable quadratic. The endpoint Hermite cubic
+    // has a unique stationary point inside the bracket. Orient its derivative
+    // as a maximum with a*(1-u)^2 + 2*c*u*(1-u) - b*u^2. Scale before squaring
+    // and use the root form that avoids subtracting nearly equal magnitudes.
+    const realtype left = dt * slope[1];
+    const realtype right = dt * slope[2];
+    const realtype scale = fmax(fabs(delta), fmax(fabs(left), fabs(right)));
+    if (scale > ZERO && isfinite(scale)) {
+        const realtype a = fabs(left) / scale;
+        const realtype b = fabs(right) / scale;
+        const realtype c = kind * RCONST(3.0) * (delta / scale) - a + b;
+        const realtype root = sqrt(c * c + a * b);
+        const realtype u = c >= ZERO ? (root + c) / (root + c + b) : a / (root - c + a);
+        const realtype value = x[1] + cubicHermiteValueUnitInterval(
+            u, ZERO, delta, slope[1], slope[2], dt
+        );
+        if (u > ZERO && u < ONE && isfinite(value) && kind * (value - turn.value) >= ZERO) {
+            turn.fraction = u;
+            turn.value = value;
+        }
+    }
+    return turn;
 }
 
 //~ static inline realtype cubicInterp(realtype t[], realtype y[], realtype dy[], realtype ti) {

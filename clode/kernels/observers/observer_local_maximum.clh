@@ -36,6 +36,8 @@ struct ObserverState_localmax
     realtype elapsedLastMax;
     realtype xLastMin;
 
+    unsigned int nAmplitude;
+    unsigned int hasAmplitudeMin;
     unsigned int eventcount;
     unsigned int stepcount;
 
@@ -104,6 +106,8 @@ static inline void initializeObserverState(realtype *ti, realtype xi[], realtype
     od->elapsedLastMax = ZERO;
     od->xLastMin = BIG_REAL;
 
+    od->nAmplitude = 0;
+    od->hasAmplitudeMin = 0;
     od->eventcount = 0;
     od->stepcount = 0;
 }
@@ -119,37 +123,46 @@ static inline void initializeEventDetector(realtype *ti, realtype xi[], realtype
 //check buffer of slopes for local max
 static inline bool eventFunction(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
 
-    if (od->stepcount < 2)
-        return false;
-
     if (od->xGlobalMax - od->xGlobalMin < op->minXamp)
         return false;
-
-    // Event is a local maximum
-    return (od->dxbuffer[op->fVarIx * 3 + 1] > 0.0 && od->dxbuffer[op->fVarIx * 3 + 2] < 0.0);
+    return observerTurnKind(od->dxbuffer + 3 * op->fVarIx, od->stepcount) > 0;
 }
 
-//When an event is detected, computes desired event-based features. returns true if a terminal event was reached
-// - get (t,x) at local max, compute: IMI, tMaxMin, amp
-static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
-    
-    // Refine the buffered extremum with the shared bounded quadratic helper.
-    realtype thisElapsedBuffer[3];
-    realtype thisXbuffer[3];
-    for (int j = 0; j < 3; ++j) {
-	 	thisElapsedBuffer[j] = od->elapsedbuffer[j];
-	 	thisXbuffer[j] = od->xbuffer[op->fVarIx * 3 + j];
+// Retain other channels at the same fraction as the measured extremum.
+// An exact sample needs no fit. The first step has only two endpoints.
+static inline realtype localMaxChannelAtTurn(
+    const ObserverState *od, const realtype *values, realtype u
+) {
+    if (u == ZERO)
+        return values[1];
+    if (u == ONE)
+        return values[2];
+    const realtype dt = od->elapsedbuffer[2] - od->elapsedbuffer[1];
+    if (od->stepcount > 1 && dt > ZERO && od->elapsedbuffer[1] > od->elapsedbuffer[0]) {
+        const realtype delta = values[2] - values[1];
+        const realtype q = observerQuadraticCoefficient(
+            od->elapsedbuffer[1] - od->elapsedbuffer[0], dt, values[1] - values[0], delta
+        );
+        const realtype value = values[1] + u * (delta + q * (u - ONE));
+        if (isfinite(value))
+            return value;
     }
+    return linearInterpByFraction(values[1], values[2], u);
+}
 
-    realtype elapsedThisMax;
-    realtype xThisMax;
-    localMaximumFromThreeSamples(thisElapsedBuffer, thisXbuffer, &elapsedThisMax, &xThisMax);
-    realtype tThisMax = compensatedTimeFromOrigin(od->tStart, elapsedThisMax, ZERO);
-
+static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
+    const int f = 3 * op->fVarIx;
+    const ObserverTurn turn = observerLocateTurn(
+        1, od->elapsedbuffer, od->xbuffer + f, od->dxbuffer + f, od->stepcount
+    );
+    const realtype elapsedThisMax = linearInterpByFraction(
+        od->elapsedbuffer[1], od->elapsedbuffer[2], turn.fraction
+    );
+    const realtype xThisMax = turn.value;
 
     ++od->eventcount;
 
-    if (od->eventcount > 1) { //implies tLastMax, tLastMin and xLastMin are set
+    if (od->eventcount > 1) {
 
         //max/min/mean IMI
         realtype thisIMI = elapsedThisMax - od->elapsedLastMax;
@@ -157,45 +170,31 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
         od->IMI[1] = fmin(thisIMI, od->IMI[1]);
         runningMean(&od->IMI[2], thisIMI, od->eventcount - 1);
 
-        //max/min/mean amplitude
-        realtype thisAmplitude = xThisMax - od->xLastMin;
-        od->amplitude[0] = fmax(thisAmplitude, od->amplitude[0]);
-        od->amplitude[1] = fmin(thisAmplitude, od->amplitude[1]);
-        runningMean(&od->amplitude[2], thisAmplitude, od->eventcount - 1);
+        // Two maxima define an interval even if no minimum was detected.
+        if (od->hasAmplitudeMin) {
+            const realtype thisAmplitude = xThisMax - od->xLastMin;
+            ++od->nAmplitude;
+            od->amplitude[0] = fmax(thisAmplitude, od->amplitude[0]);
+            od->amplitude[1] = fmin(thisAmplitude, od->amplitude[1]);
+            runningMean(&od->amplitude[2], thisAmplitude, od->nAmplitude);
+        }
     }
 
-    //update stored "last" values
+    od->hasAmplitudeMin = 0;
     od->elapsedLastMax = elapsedThisMax;
 
-	if (od->eventcount <= N_STORE_EVENTS){
-        const int eventIndex = od->eventcount - 1;
-        od->tMaxList[eventIndex] = tThisMax;
-        for (int j = 0; j < N_VAR; ++j) {
-            if (j == op->eVarIx) {
-                od->xMaxList[eventIndex * N_VAR + j] = xThisMax;
-                continue;
-            }
-            realtype thisVarBuffer[3];
-            for (int k = 0; k < 3; ++k)
-                thisVarBuffer[k] = od->xbuffer[j * 3 + k];
-            od->xMaxList[eventIndex * N_VAR + j] = quadraticInterp(
-                thisElapsedBuffer,
-                thisVarBuffer,
-                elapsedThisMax
-            );
-        }
-        for (int j = 0; j < N_AUX; ++j) {
-            realtype thisAuxBuffer[3];
-            for (int k = 0; k < 3; ++k)
-                thisAuxBuffer[k] = od->auxbuffer[j * 3 + k];
-            od->auxMaxList[eventIndex * N_AUX + j] = quadraticInterp(
-                thisElapsedBuffer,
-                thisAuxBuffer,
-                elapsedThisMax
-            );
-        }
+#if N_STORE_EVENTS > 0
+    if (od->eventcount <= N_STORE_EVENTS) {
+        const int i = od->eventcount - 1;
+        od->tMaxList[i] = compensatedTimeFromOrigin(od->tStart, elapsedThisMax, ZERO);
+        for (int j = 0; j < N_VAR; ++j)
+            od->xMaxList[i * N_VAR + j] = j == op->eVarIx
+                ? xThisMax : localMaxChannelAtTurn(od, od->xbuffer + 3 * j, turn.fraction);
+        for (int j = 0; j < N_AUX; ++j)
+            od->auxMaxList[i * N_AUX + j] =
+                localMaxChannelAtTurn(od, od->auxbuffer + 3 * j, turn.fraction);
     }
-
+#endif
     return od->eventcount == op->maxEventCount;
 }
 
@@ -244,51 +243,31 @@ static inline void updateObserverState(realtype *ti, realtype xi[], realtype dxi
     od->xGlobalMax = fmax(od->xGlobalMax, xi[op->eVarIx]);
     od->xGlobalMin = fmin(od->xGlobalMin, xi[op->eVarIx]);
 
-    if (od->stepcount < 2)
+    const int f = 3 * op->fVarIx;
+    if (observerTurnKind(od->dxbuffer + f, od->stepcount) >= 0)
         return;
 
-    //local min check
-    if (od->dxbuffer[op->fVarIx * 3 + 1] < 0.0 && od->dxbuffer[op->fVarIx * 3 + 2] > 0.0) {
-        realtype thisElapsedBuffer[3];
-        realtype thisXbuffer[3];
-        for (int j = 0; j < 3; ++j) {
-            thisElapsedBuffer[j] = od->elapsedbuffer[j];
-            thisXbuffer[j] = od->xbuffer[op->fVarIx * 3 + j];
-        }
-        realtype elapsedThisMin;
-        realtype xThisMin;
-        localMinimumFromThreeSamples(thisElapsedBuffer, thisXbuffer, &elapsedThisMin, &xThisMin);
-        od->xLastMin = xThisMin;
+    const ObserverTurn turn = observerLocateTurn(
+        -1, od->elapsedbuffer, od->xbuffer + f, od->dxbuffer + f, od->stepcount
+    );
+    od->xLastMin = turn.value;
+    od->hasAmplitudeMin = 1;
 
-        if (od->eventcount > 0 && od->eventcount <= N_STORE_EVENTS) {
-            const int eventIndex = od->eventcount - 1;
-            od->tMinList[eventIndex] = compensatedTimeFromOrigin(od->tStart, elapsedThisMin, ZERO);
-            for (int j = 0; j < N_VAR; ++j) {
-                if (j == op->eVarIx) {
-                    od->xMinList[eventIndex * N_VAR + j] = xThisMin;
-                    continue;
-                }
-                realtype thisVarBuffer[3];
-                for (int k = 0; k < 3; ++k)
-                    thisVarBuffer[k] = od->xbuffer[j * 3 + k];
-                od->xMinList[eventIndex * N_VAR + j] = quadraticInterp(
-                    thisElapsedBuffer,
-                    thisVarBuffer,
-                    elapsedThisMin
-                );
-            }
-            for (int j = 0; j < N_AUX; ++j) {
-                realtype thisAuxBuffer[3];
-                for (int k = 0; k < 3; ++k)
-                    thisAuxBuffer[k] = od->auxbuffer[j * 3 + k];
-                od->auxMinList[eventIndex * N_AUX + j] = quadraticInterp(
-                    thisElapsedBuffer,
-                    thisAuxBuffer,
-                    elapsedThisMin
-                );
-            }
-        }
+#if N_STORE_EVENTS > 0
+    if (od->eventcount > 0 && od->eventcount <= N_STORE_EVENTS) {
+        const int i = od->eventcount - 1;
+        const realtype elapsed = linearInterpByFraction(
+            od->elapsedbuffer[1], od->elapsedbuffer[2], turn.fraction
+        );
+        od->tMinList[i] = compensatedTimeFromOrigin(od->tStart, elapsed, ZERO);
+        for (int j = 0; j < N_VAR; ++j)
+            od->xMinList[i * N_VAR + j] = j == op->eVarIx
+                ? turn.value : localMaxChannelAtTurn(od, od->xbuffer + 3 * j, turn.fraction);
+        for (int j = 0; j < N_AUX; ++j)
+            od->auxMinList[i * N_AUX + j] =
+                localMaxChannelAtTurn(od, od->auxbuffer + 3 * j, turn.fraction);
     }
+#endif
 }
 
 
@@ -305,9 +284,10 @@ static inline void finalizeFeatures(realtype *ti, realtype xi[], realtype dxi[],
     F[ix++ * nPts + i] = od->eventcount > 1 ? od->IMI[0] : ZERO;
     F[ix++ * nPts + i] = od->eventcount > 1 ? od->IMI[1] : ZERO;
     F[ix++ * nPts + i] = od->eventcount > 1 ? od->IMI[2] : ZERO;
-    F[ix++ * nPts + i] = od->eventcount > 1 ? od->amplitude[0] : ZERO;
-    F[ix++ * nPts + i] = od->eventcount > 1 ? od->amplitude[1] : ZERO;
-    F[ix++ * nPts + i] = od->eventcount > 1 ? od->amplitude[2] : ZERO;
+    const realtype missingAmplitude = od->eventcount > 1 ? (realtype)NAN : ZERO;
+    F[ix++ * nPts + i] = od->nAmplitude > 0 ? od->amplitude[0] : missingAmplitude;
+    F[ix++ * nPts + i] = od->nAmplitude > 0 ? od->amplitude[1] : missingAmplitude;
+    F[ix++ * nPts + i] = od->nAmplitude > 0 ? od->amplitude[2] : missingAmplitude;
     for (int j = 0; j < N_VAR; ++j) {
         F[ix++ * nPts + i] = od->xTrajectoryMax[j];
         F[ix++ * nPts + i] = od->xTrajectoryMin[j];

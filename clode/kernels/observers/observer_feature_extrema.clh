@@ -1,0 +1,76 @@
+// Included after eventFunction in observers that count peaks between events.
+// A trough can contribute independently to one amplitude and one Schmitt dip.
+#ifndef OBSERVER_FEATURE_EXTREMA_H
+#define OBSERVER_FEATURE_EXTREMA_H
+
+static inline void recordFeatureTurn(ObserverState *od, ObserverTurn turn) {
+    if (turn.kind < 0) {
+        od->xLastMin = turn.value;
+        od->hasAmplitudeMin = 1;
+#if defined(USE_OBSERVER_SCHMITT_TRIGGER) || defined(USE_OBSERVER_NORMALIZED_SCHMITT_TRIGGER)
+        od->hasDipMin = 1;
+#endif
+    } else if (turn.kind > 0) {
+        ++od->thisNMaxima;
+        if (od->hasAmplitudeMin) {
+            const realtype amplitude = turn.value - od->xLastMin;
+            ++od->nAmplitude;
+            od->amplitude[0] = fmax(amplitude, od->amplitude[0]);
+            od->amplitude[1] = fmin(amplitude, od->amplitude[1]);
+            runningMean(&od->amplitude[2], amplitude, od->nAmplitude);
+            od->hasAmplitudeMin = 0;
+        }
+    }
+}
+
+// Only a reversal needs a collision check. On a closing step the event
+// handler owns the turn, so the previous trough remains available until
+// the event fraction is known. A Schmitt down does not close the period.
+static inline void updateBetweenEvents(
+    realtype *ti, realtype xi[], realtype dxi[], realtype auxi[],
+    ObserverState *od, __constant struct ObserverRuntimeSettings *op
+) {
+    const int f = 3 * op->fVarIx;
+    const int kind = observerTurnKind(od->dxbuffer + f, od->stepcount);
+    if (!kind)
+        return;
+#if defined(USE_OBSERVER_SCHMITT_TRIGGER) || defined(USE_OBSERVER_NORMALIZED_SCHMITT_TRIGGER)
+    if (!od->inUpstate && eventFunction(ti, xi, dxi, auxi, od, op))
+#else
+    if (eventFunction(ti, xi, dxi, auxi, od, op))
+#endif
+        return;
+    recordFeatureTurn(od, observerLocateTurn(
+        kind, od->elapsedbuffer, od->xbuffer + f, od->dxbuffer + f, od->stepcount
+    ));
+}
+
+// Compare fractions on the same step, before float32 timestamps can round
+// together. An exact tie closes the current interval. Only a later turn
+// needs to survive across the reduction, including on the first event.
+static inline ObserverTurn closeFeatureInterval(
+    ObserverState *od, __constant struct ObserverRuntimeSettings *op, realtype alpha
+) {
+    const int f = 3 * op->fVarIx;
+    const int kind = observerTurnKind(od->dxbuffer + f, od->stepcount);
+    if (kind) {
+        const ObserverTurn turn = observerLocateTurn(
+            kind, od->elapsedbuffer, od->xbuffer + f, od->dxbuffer + f, od->stepcount
+        );
+        if (turn.fraction > alpha)
+            return turn;
+        recordFeatureTurn(od, turn);
+    }
+    const ObserverTurn none = {0, ZERO, ZERO};
+    return none;
+}
+
+static inline void startFeatureInterval(ObserverState *od, ObserverTurn pending) {
+    od->thisNMaxima = 0;
+#if defined(USE_OBSERVER_SCHMITT_TRIGGER) || defined(USE_OBSERVER_NORMALIZED_SCHMITT_TRIGGER)
+    od->hasDipMin = 0;
+#endif
+    recordFeatureTurn(od, pending);
+}
+
+#endif

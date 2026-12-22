@@ -57,6 +57,9 @@ struct ObserverState_schmitt_trigger {
     
     unsigned int thisNMaxima;  // Local maxima count for current inter-event interval
     unsigned int nAmplitude;
+    unsigned int hasAmplitudeMin;
+    unsigned int nActiveDip;
+    unsigned int hasDipMin;
     unsigned int stepcount;
     unsigned int eventcount;
     unsigned int inUpstate;
@@ -145,6 +148,9 @@ static inline void initializeObserverState(realtype *ti, realtype xi[], realtype
     
     od->thisNMaxima = 0;
     od->nAmplitude = 0;
+    od->hasAmplitudeMin = 0;
+    od->nActiveDip = 0;
+    od->hasDipMin = 0;
     od->stepcount = 0;
     od->eventcount = 0;
     od->inUpstate = 0;
@@ -187,6 +193,8 @@ static inline bool eventFunction(realtype *ti, realtype xi[], realtype dxi[], re
     return od->xbuffer[op->eVarIx * 3 + 1] <= od->xUp
         && od->xbuffer[op->eVarIx * 3 + 2] > od->xUp;
 }
+
+#include "observers/observer_feature_extrema.clh"
 
 static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
     (void)ti;
@@ -289,6 +297,7 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
 #endif
 
     // Update period and maxima count statistics
+    const ObserverTurn pending = closeFeatureInterval(od, op, alpha);
     if (od->eventcount > 1) {
         int nPeriods = od->eventcount - 1;
         
@@ -318,14 +327,17 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
         od->duty[1] = fmin(thisDuty, od->duty[1]);
         runningMean(&od->duty[2], thisDuty, nPeriods);
 
-        realtype thisActiveDip = fVarAtUp - od->xLastMin;
-        od->activeDip[0] = fmax(thisActiveDip, od->activeDip[0]);
-        od->activeDip[1] = fmin(thisActiveDip, od->activeDip[1]);
-        runningMean(&od->activeDip[2], thisActiveDip, nPeriods);
+        if (od->hasDipMin) {
+            const realtype thisActiveDip = fVarAtUp - od->xLastMin;
+            ++od->nActiveDip;
+            od->activeDip[0] = fmax(thisActiveDip, od->activeDip[0]);
+            od->activeDip[1] = fmin(thisActiveDip, od->activeDip[1]);
+            runningMean(&od->activeDip[2], thisActiveDip, od->nActiveDip);
+        }
     }
 
     od->elapsedLastEvent = elapsedThisEvent;
-    od->thisNMaxima = 0;  // Reset maxima counter for next inter-event interval
+    startFeatureInterval(od, pending);
 
     return od->eventcount == op->maxEventCount;
 }
@@ -371,44 +383,8 @@ static inline void updateObserverState(realtype *ti, realtype xi[], realtype dxi
     // Update global x extent for minXamp check
     od->xGlobalMax = fmax(od->xGlobalMax, xi[op->eVarIx]);
     od->xGlobalMin = fmin(od->xGlobalMin, xi[op->eVarIx]);
-    
-    // Track local extrema for maxima counting
-    if (od->stepcount < 2)
-        return;
-    
-    // Check for local maximum in monitored variable
-    if (od->dxbuffer[op->fVarIx * 3 + 1] > 0.0 && od->dxbuffer[op->fVarIx * 3 + 2] < 0.0) {
-        realtype thisElapsedBuffer[3];
-        realtype thisXbuffer[3];
-        for (int j = 0; j < 3; ++j) {
-            thisElapsedBuffer[j] = od->elapsedbuffer[j];
-            thisXbuffer[j] = od->xbuffer[op->fVarIx * 3 + j];
-        }
-        realtype elapsedThisMax;
-        realtype xThisMax;
-        localMaximumFromThreeSamples(thisElapsedBuffer, thisXbuffer, &elapsedThisMax, &xThisMax);
-        ++od->thisNMaxima;
 
-        if (od->xLastMin < BIG_REAL) {
-            realtype thisAmp = xThisMax - od->xLastMin;
-            ++od->nAmplitude;
-            od->amplitude[0] = fmax(thisAmp, od->amplitude[0]);
-            od->amplitude[1] = fmin(thisAmp, od->amplitude[1]);
-            runningMean(&od->amplitude[2], thisAmp, od->nAmplitude);
-        }
-    }
-    
-    // Check for local minimum in monitored variable
-    if (od->dxbuffer[op->fVarIx * 3 + 1] < 0.0 && od->dxbuffer[op->fVarIx * 3 + 2] > 0.0) {
-        realtype thisElapsedBuffer[3];
-        realtype thisXbuffer[3];
-        for (int j = 0; j < 3; ++j) {
-            thisElapsedBuffer[j] = od->elapsedbuffer[j];
-            thisXbuffer[j] = od->xbuffer[op->fVarIx * 3 + j];
-        }
-        realtype elapsedThisMin;
-        localMinimumFromThreeSamples(thisElapsedBuffer, thisXbuffer, &elapsedThisMin, &od->xLastMin);
-    }
+    updateBetweenEvents(ti, xi, dxi, auxi, od, op);
 }
 
 static inline void finalizeFeatures(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op, const realtype solveElapsedTotal, __global realtype *F, int i, int nPts) {
@@ -463,9 +439,10 @@ static inline void finalizeFeatures(realtype *ti, realtype xi[], realtype dxi[],
     F[ix++ * nPts + i] = od->eventcount > 1 ? od->duty[1] : ZERO;
     F[ix++ * nPts + i] = od->eventcount > 1 ? od->duty[2] : ZERO;
 
-    F[ix++ * nPts + i] = od->eventcount > 1 ? od->activeDip[0] : ZERO;
-    F[ix++ * nPts + i] = od->eventcount > 1 ? od->activeDip[1] : ZERO;
-    F[ix++ * nPts + i] = od->eventcount > 1 ? od->activeDip[2] : ZERO;
+    const realtype missingDip = od->eventcount > 1 ? (realtype)NAN : ZERO;
+    F[ix++ * nPts + i] = od->nActiveDip > 0 ? od->activeDip[0] : missingDip;
+    F[ix++ * nPts + i] = od->nActiveDip > 0 ? od->activeDip[1] : missingDip;
+    F[ix++ * nPts + i] = od->nActiveDip > 0 ? od->activeDip[2] : missingDip;
 
     F[ix++ * nPts + i] = od->nAmplitude > 0 ? od->amplitude[0] : ZERO;
     F[ix++ * nPts + i] = od->nAmplitude > 0 ? od->amplitude[1] : ZERO;

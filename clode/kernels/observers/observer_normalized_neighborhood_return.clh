@@ -54,6 +54,7 @@ struct ObserverState_normalized_neighborhood_return {
     unsigned int foundX0;
     unsigned int thisNMaxima;
     unsigned int nAmplitude;
+    unsigned int hasAmplitudeMin;
     unsigned int eventcount;
     unsigned int stepcount;
 };
@@ -163,6 +164,7 @@ static inline void initializeObserverState(realtype *ti, realtype xi[], realtype
     od->foundX0 = 0;
     od->thisNMaxima = 0;
     od->nAmplitude = 0;
+    od->hasAmplitudeMin = 0;
     od->eventcount = 0;
     od->stepcount = 0;
 
@@ -246,6 +248,7 @@ static inline void initializeEventDetector(realtype *ti, realtype xi[], realtype
 
     od->elapsedLastEvent = ZERO;
     od->nAmplitude = 0;
+    od->hasAmplitudeMin = 0;
 }
 
 static inline bool eventFunction(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
@@ -265,6 +268,8 @@ static inline bool eventFunction(realtype *ti, realtype xi[], realtype dxi[], re
     realtype currentNormSq = neighborhoodReturnNormSqAtSample(od, 2);
     return previousNormSq < radiusSq && currentNormSq >= radiusSq;
 }
+
+#include "observers/observer_feature_extrema.clh"
 
 static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op) {
     (void)ti;
@@ -306,6 +311,7 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
     }
 #endif
 
+    const ObserverTurn pending = closeFeatureInterval(od, op, alpha);
     if (od->eventcount > 1) {
         int nPeriods = od->eventcount - 1;
         realtype thisPeriod = elapsedThisEvent - od->elapsedLastEvent;
@@ -320,7 +326,7 @@ static inline bool computeEventFeatures(realtype *ti, realtype xi[], realtype dx
     }
 
     od->elapsedLastEvent = elapsedThisEvent;
-    od->thisNMaxima = 0;
+    startFeatureInterval(od, pending);
 
     return od->eventcount == op->maxEventCount;
 }
@@ -364,48 +370,19 @@ static inline void updateObserverState(realtype *ti, realtype xi[], realtype dxi
     od->xGlobalMax = fmax(od->xGlobalMax, xi[op->eVarIx]);
     od->xGlobalMin = fmin(od->xGlobalMin, xi[op->eVarIx]);
 
-    if (!od->foundX0
-        && od->xbuffer[op->eVarIx * 3 + 1] > od->xThreshold
-        && od->xbuffer[op->eVarIx * 3 + 2] < od->xThreshold) {
+    // The anchor is the first sample below the level. Require arrival
+    // from above, including a single sample exactly on the level.
+    const int e = 3 * op->eVarIx;
+    if (!od->foundX0 && od->xbuffer[e + 2] < od->xThreshold
+        && (od->xbuffer[e + 1] > od->xThreshold
+            || (od->stepcount >= 2 && od->xbuffer[e + 1] == od->xThreshold
+                && od->xbuffer[e] > od->xThreshold))) {
         od->foundX0 = 1;
         for (int j = 0; j < N_VAR; ++j)
             od->x0[j] = od->xbuffer[j * 3 + 2];
     }
 
-    if (od->stepcount < 2)
-        return;
-
-    if (od->dxbuffer[op->fVarIx * 3 + 1] > 0.0 && od->dxbuffer[op->fVarIx * 3 + 2] < 0.0) {
-        realtype thisElapsedBuffer[3];
-        realtype thisXbuffer[3];
-        for (int j = 0; j < 3; ++j) {
-            thisElapsedBuffer[j] = od->elapsedbuffer[j];
-            thisXbuffer[j] = od->xbuffer[op->fVarIx * 3 + j];
-        }
-        realtype elapsedThisMax;
-        realtype xThisMax;
-        localMaximumFromThreeSamples(thisElapsedBuffer, thisXbuffer, &elapsedThisMax, &xThisMax);
-        ++od->thisNMaxima;
-
-        if (od->xLastMin < BIG_REAL) {
-            realtype thisAmp = xThisMax - od->xLastMin;
-            ++od->nAmplitude;
-            od->amplitude[0] = fmax(thisAmp, od->amplitude[0]);
-            od->amplitude[1] = fmin(thisAmp, od->amplitude[1]);
-            runningMean(&od->amplitude[2], thisAmp, od->nAmplitude);
-        }
-    }
-
-    if (od->dxbuffer[op->fVarIx * 3 + 1] < 0.0 && od->dxbuffer[op->fVarIx * 3 + 2] > 0.0) {
-        realtype thisElapsedBuffer[3];
-        realtype thisXbuffer[3];
-        for (int j = 0; j < 3; ++j) {
-            thisElapsedBuffer[j] = od->elapsedbuffer[j];
-            thisXbuffer[j] = od->xbuffer[op->fVarIx * 3 + j];
-        }
-        realtype elapsedThisMin;
-        localMinimumFromThreeSamples(thisElapsedBuffer, thisXbuffer, &elapsedThisMin, &od->xLastMin);
-    }
+    updateBetweenEvents(ti, xi, dxi, auxi, od, op);
 }
 
 static inline void finalizeFeatures(realtype *ti, realtype xi[], realtype dxi[], realtype auxi[], ObserverState *od, __constant struct ObserverRuntimeSettings *op, const realtype solveElapsedTotal, __global realtype *F, int i, int nPts) {
