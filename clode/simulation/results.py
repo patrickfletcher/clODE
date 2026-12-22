@@ -185,19 +185,34 @@ class ObserverOutput:
                 f"{self._observer_type} does not track {name} {field_type}s!"
             )
 
-        selected_time_pattern = (
-            selected_key_pattern
-            if field_type == "time"
-            else selected_key_pattern.replace(f" {field_type} ", " time ")
-        )
+        # A primary event at t=0 is valid. The count includes events beyond
+        # the retention limit and is shared across a primary/secondary pair.
+        count = int(np.max(self.get_var_count("event"), initial=0))
+        retained = min(count, self._event_output_settings.max_event_timestamps)
+        if normalized_name in ("down", "localmin"):
+            # Down transitions separate consecutive ups. Minima can be
+            # missing even between peaks. Trim only trailing empty slots,
+            # keeping the alignment of later measurements with their peaks.
+            is_down = normalized_name == "down"
+            guaranteed = min(retained, max(count - 1, 0)) if is_down else 0
+            prefix = "down transition " if is_down else "localmin "
+            # Check all retained fields, since time alone can be zero.
+            # A completely zero final record is indistinguishable from padding.
+            for key in reversed(self._feature_names):
+                if not key.startswith(prefix):
+                    continue
+                index = int(key.rsplit(" ", 1)[1])
+                if index < guaranteed:
+                    retained = guaranteed
+                    break
+                if index < retained and np.any(self.F[key] != 0):
+                    retained = index + 1
+                    break
+            else:
+                retained = 0
+
         data = []
-        for event_idx in range(0, self._event_output_settings.max_event_timestamps):
-            time_key = selected_time_pattern.format(idx=event_idx)
-            if time_key not in self._feature_names:
-                break
-            time_datapoint = self._get_var(time_key)
-            if np.all(time_datapoint == 0):
-                break
+        for event_idx in range(retained):
             key = selected_key_pattern.format(idx=event_idx)
             if key not in self._feature_names:
                 break
@@ -215,44 +230,7 @@ class ObserverOutput:
     ) -> np.ndarray[Any, np.dtype[np.float64]]:
         """Return tracked event timestamps for one event family."""
 
-        normalized_var = self._normalize_event_stream_name(var)
-
-        key_patterns = (
-            f"{normalized_var} event time {{idx}}",
-            f"{normalized_var} transition time {{idx}}",
-            f"{normalized_var} time {{idx}}",
-        )
-        first_key_matches = [
-            key_pattern.format(idx=0)
-            for key_pattern in key_patterns
-            if key_pattern.format(idx=0) in self._feature_names
-        ]
-        if not first_key_matches:
-            raise NotImplementedError(
-                f"{self._observer_type} does not track {var} times!"
-            )
-
-        key_pattern = key_patterns[
-            [
-                key_pattern.format(idx=0) in self._feature_names
-                for key_pattern in key_patterns
-            ].index(True)
-        ]
-        data = []
-        for key_idx in range(0, self._event_output_settings.max_event_timestamps):
-            key = key_pattern.format(idx=key_idx)
-            if key not in self._feature_names:
-                break
-            datapoint = self._get_var(key)
-            if np.all(datapoint == 0):
-                break
-            datapoint = (
-                datapoint[np.newaxis] if len(datapoint.shape) == 0 else datapoint
-            )
-            data.append(datapoint)
-        if data:
-            return np.stack(data, axis=1).squeeze()
-        return np.array([], dtype=np.float64)
+        return self.get_event_data(var, type="time")
 
     @staticmethod
     def _normalize_event_stream_name(name: str) -> str:

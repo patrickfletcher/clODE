@@ -4,6 +4,7 @@ import pytest
 import numpy as np
 
 import clode
+from clode.observers.types import EventOutputSettings
 from test.core_numerics.helpers import (
     HOPF_AUX,
     HOPF_PARAMETERS,
@@ -24,6 +25,26 @@ FIXED_DT = 0.05
 FIXED_MAX_STEPS = 512
 IN_LOOP_NO_PROGRESS_TSPAN = (1.0e6, 1.0e6 + 0.2)
 IN_LOOP_NO_PROGRESS_DT = 0.01
+
+
+@pytest.mark.parametrize("time", [0.0, 5.0])
+def test_missing_minimum_keeps_following_slot_aligned(time: float) -> None:
+    names = [
+        f"localmin {field} {index}"
+        for index in range(3)
+        for field in ("time", "value")
+    ] + ["event count"]
+    output = clode.ObserverOutput(
+        event_output_settings=EventOutputSettings(max_event_timestamps=3),
+        feature_array=np.array([[0.0, 0.0, time, -2.0, 0.0, 0.0, 3.0]]),
+        num_features=len(names),
+        variables=["x"],
+        observer_type=clode.Observer.local_max,
+        feature_names=names,
+        ensemble_shape=(1,),
+    )
+    np.testing.assert_array_equal(output.get_timestamps("local minimum"), [0.0, time])
+    np.testing.assert_array_equal(output.get_event_data("localmin", "value"), [0.0, -2.0])
 
 
 @pytest.mark.parametrize(
