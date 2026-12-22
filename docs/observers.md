@@ -162,16 +162,23 @@ This period has **three** voltage maxima, including the one at time 7 during the
 
 ## Missing measurements
 
-Two triggers can enclose a steadily rising voltage trace. The period and a peak count of zero are then well defined, even though there is no trough from which to measure a dip. The same problem can arise when a coarse step skips a trough.
+Two Schmitt up events establish a period. Measuring a dip also requires a detected trough in the feature variable.
+
+- **Same variable.** A continuous voltage trace that crosses up, falls to the lower threshold and crosses up again must reach a minimum in between. A flat minimum is a known detection limitation. The [reversal rule](#how-detection-works) recognizes `−, +` and `−, 0, +`. With two or more consecutive zero slopes, as in `−, 0, 0, +`, clODE misses the trough even though it records the period.
+- **Different variables.** Voltage can rise steadily between two calcium triggers. The calcium period and a voltage peak count of zero are well defined, but the voltage has no intervening trough.
 
 | Situation | Returned summary |
 | --- | --- |
 | Fewer than two primary events | Zero for interval summaries, including Schmitt dip and `local_max` amplitude |
-| Completed intervals, no eligible trough in any of them | `NaN` for minimum, maximum and mean of Schmitt dip or `local_max` amplitude. Periods still count. |
+| One or more complete intervals, no eligible trough in any of them | `NaN` for minimum, maximum and mean of Schmitt dip or `local_max` amplitude. Periods still count. |
 | Only some intervals have a trough | Dip or amplitude statistics use only valid measurements. A finite mean does not establish full coverage. |
 | No trough-to-peak pairs in a split-channel observer | Amplitude summaries remain zero, even when periods exist. |
 
-There is no public valid-pair count. Solver status describes integration and termination, so check it separately. Before classifying a sweep, verify representative traces with smaller steps and inspect cases with missing measurements.
+`ObserverOutput` returns a floating-point `NaN` for the affected measurement without raising an exception, even when the solve succeeds. Check [both the event count and the value](#reading-observer-output) before classifying, averaging or converting results to integers.
+
+For example, suppose three simulations report up counts of `[2, 2, 0]` and minimum dips of `[24, NaN, 0]`. Only the first simulation has a measured dip. `np.nanmean` alone would include the zero placeholder and give `12`.
+
+Check solver status separately. The API does not report how many intervals contributed to a summary. If missing measurements are unexpected, inspect representative traces. Smaller steps can resolve a missed reversal, but a genuinely flat minimum can still go undetected.
 
 ## Observer readout inventory
 

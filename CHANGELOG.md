@@ -8,6 +8,7 @@ clODE now ships a pure-Python wheel with OpenCL kernels. PyOpenCL builds the ker
 - Select summary reductions or use event observers to retain transition times and corresponding state and auxiliary values.
 - Inspect per-simulation completion status, step count and last accepted step size. Continued solves preserve each simulation's attained time and state.
 - Compensated time and mean accumulation reduce loss of precision in long single-precision runs. Event-time interpolation and step-stage timing can change numerical results.
+- **Schmitt `active dip` and `local_max` amplitude can now return `NaN`.** This happens when at least one interval is complete but none contains a detected trough. [Check for missing measurements](docs/observers.md#missing-measurements) before classifying or averaging results.
 
 ### Migrating from 0.8 or 0.9
 
@@ -57,7 +58,7 @@ Absolute Schmitt transitions use value boundaries. Normalized Schmitt also suppo
 
 - Peak detection now handles first-step reversals and isolated zero slopes, and keeps fitted turns in the step where the slope reverses. Neighborhood anchors accept one intermediate equality on a downward crossing. Counts, times and the step at which an event cap stops a solve can change.
 - Peaks are assigned to periods by their estimated position relative to the closing event. Schmitt uses full up-to-up periods, including the down phase. Dip uses the interpolated feature value at the closing up minus the last trough in that period. The 0.9 `threshold_2` calculation used the downstate mean as its reference. Amplitudes require a fresh trough.
-- Means omit missing pairs. With complete intervals but no eligible trough, Schmitt `active dip` and `local_max` amplitude return `NaN` for all three statistics. Filter missing measurements before classifying. A finite mean can represent partial coverage. Retained event accessors preserve primary events at time zero and gaps before later secondary events.
+- Retained event accessors preserve primary events at time zero and gaps before later secondary events.
 
 Check `out.get_feature_names()` before exporting data. For Schmitt readouts, use `"up duration"`, `"down duration"` and `"active dip"` instead of `"upDuration"`, `"downDuration"` and `"activeDip"`. Compare the definition of `"n maxima"` with your use of `"peaks"` before substituting it. See the [observer guide](docs/observers.md) for each family's outputs.
 

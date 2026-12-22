@@ -168,7 +168,7 @@ Each observer family exposes different feature names and streams. For example:
 - `Observer.schmitt_trigger` exposes separate `up` and `down` streams with transition times plus retained state and auxiliary samples.
 - `Observer.local_max` exposes `local maximum` and `local minimum` streams plus IMI, amplitude, and retained event geometry (`type="value"` for the extrema channel, `type="<var-or-aux>"` for the remaining coordinates).
 
-Use `get_feature_names()` to explore what is available for your observer configuration, or see the examples below for visual demonstrations.
+Before using a Schmitt dip or `local_max` amplitude in a classifier, check the [missing measurement rules](observers.md#missing-measurements).
 
 ## Continuation and Repeated Calls
 
