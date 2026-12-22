@@ -11,7 +11,7 @@ The current bundle and marker taxonomy is a good base. The new `test/kernel_comp
 ## What is already working well
 
 - `tools/run_test_bundle.py` already gives the suite a useful domain taxonomy: `smoke`, `frontend`, `runtime_api`, `numerics`, `kernel_components`, and `opencl_internal`.
-- `test/conftest.py` centrally injects markers by file and path, which keeps selection logic out of individual test modules.
+- `test/conftest.py` matches root-relative pytest node IDs to the bundle map. The release gate includes two exact observer ordering tests from the kernel component suite. Keep the `release_gate` marker and the `release` bundle aligned.
 - `test/core_numerics/` already has the right shape for authoritative numerical regressions: small models, exact references, and reusable helpers.
 - `test/kernel_components/` now directly covers helper-kernel behavior plus `summary`, `normalized_schmitt_trigger`, and `local_max` observer contracts without going through the full simulator stack.
 - CI already separates a broad cross-platform smoke matrix from a narrower OpenCL-backed release gate.

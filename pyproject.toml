@@ -103,6 +103,7 @@ markers = [
     "runtime_api: public runtime and simulator contract tests",
     "numerics: numerical regression tests against exact solutions or fixed expectations",
     "core_numerics: authoritative kernel-level numerical regression tests",
+    "kernel_components: synthetic OpenCL kernels and observer contracts",
     "opencl_internal: focused tests for internal OpenCL support layers",
     "release_gate: tests that should pass before publishing a release",
     "requires_opencl: tests that require an OpenCL runtime on the host",

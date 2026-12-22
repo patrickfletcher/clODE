@@ -9,14 +9,15 @@ The files are not being physically moved into a final long-term directory layout
 - `frontend`: user-facing conversion and frontend integration tests.
 - `runtime_api`: public runtime and simulator contract tests.
 - `numerics`: exact-solution and fixed-expectation numerical regressions, including `test/core_numerics/`.
-- `opencl_internal`: focused tests for internal OpenCL support layers.
+- `kernel_components` covers helper kernels and observer contracts.
+- `opencl_internal` covers internal OpenCL support layers.
 
 ## Release gating
 
 - `smoke` runs on Linux, macOS, and Windows.
 - `release` is the OpenCL-backed release gate and currently combines `frontend`, `runtime_api`, and `numerics`.
 - `opencl` is kept as a compatibility alias for `release`.
-- `extended` is a convenience alias for the internal OpenCL checks used for manual verification.
+- `extended` adds OpenCL internals, kernel components and supplemental numerical checks. Two exact observer ordering tests also run in `release` to cover boundary ties and competing troughs.
 
 ## Running by bundle
 
@@ -30,9 +31,11 @@ The files are not being physically moved into a final long-term directory layout
 
 ## Running by marker
 
-- `pytest -m numerics`
-- `pytest -m runtime_api`
-- `pytest -m release_gate`
+- `pytest -m release_gate` selects the same cases as `python tools/run_test_bundle.py release`.
+- `pytest -m numerics` includes supplemental cases as well as the numerical release checks.
+- `pytest -m runtime_api` selects runtime and API contracts.
+
+Use `--collect-only -q` to inspect the selection without running the tests.
 
 ## Retired items
 
