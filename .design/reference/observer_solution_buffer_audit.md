@@ -10,7 +10,7 @@ Update when: the shared-buffer decision changes, a follow-on proof lands, or obs
 - The shared concept should start as a layout-and-update contract, not a single forced `ObserverState` struct.
 - The strongest overlap is in accepted-step history advancement for solver-relative elapsed time plus aligned `x`, `dx`, and optional `aux` samples across the current `K=3` families.
 - The semantic event observers no longer need mirrored absolute-time history buffers; they now retain a start-time origin plus solver-relative elapsed history and reconstruct absolute event timestamps when events are stored.
-- Event refinement guidance should default to linear or inverse-linear threshold timing where already proven stable, keep bounded three-sample quadratic extrema for current extremum families, and prioritize three-point quadratic threshold-crossing time/state refinement as the higher-order path.
+- Follow the [event refinement guidance](ode_event_interpolation_note.md#current-methods) when changing accepted-step histories.
 - Feature-rich observer families still need family-local state and bundle logic beyond that shared history core.
 - For the active observer path, the work-item-local accepted-step buffer belongs to observer-owned state and observer helper contracts, not as an ad hoc local buffer in `features.cl`.
 - The smallest follow-on proof target is shared accepted-step history update helpers for `K=2` and `K=3`, while retaining family-local event semantics and feature accumulation.
@@ -36,8 +36,8 @@ After the readout rollout, all semantic event families adopted the shared K=3 ac
 - `observer_normalized_threshold_crossing.clh`: same `K=3` elapsed-buffer layout as absolute threshold crossing.
 - `observer_schmitt_trigger.clh`: `K=3` with `elapsedbuffer[3]`, `xbuffer[3 * N_VAR]`, `dxbuffer[3 * N_VAR]`, and `auxbuffer[3 * N_AUX]`; Schmitt state transitions read the `eVarIx` slice at positions 1–2 and store full up/down transition geometry.
 - `observer_normalized_schmitt_trigger.clh`: same `K=3` elapsed-buffer layout as absolute Schmitt, with warmup-derived thresholds.
-- `observer_local_maximum.clh`: `K=3` with `elapsedbuffer[3]`, `xbuffer[3 * N_VAR]`, `dxbuffer[3 * N_VAR]`, and `auxbuffer[3 * N_AUX]` for three-sample extremum detection and refinement.
-- `observer_normalized_neighborhood_return.clh`: `K=3` with `elapsedbuffer[3]`, `xbuffer[3 * N_VAR]`, `dxbuffer[3 * N_VAR]`, and `auxbuffer[3 * N_AUX]`; the `elapsedbuffer` tracks intra-period elapsed time for anchor interpolation and full event geometry.
+- `observer_local_maximum.clh`: `K=3` with `elapsedbuffer[3]`, `xbuffer[3 * N_VAR]`, `dxbuffer[3 * N_VAR]`, and `auxbuffer[3 * N_AUX]` for slope reversal detection and [extremum placement](../../docs/numerical_accuracy.md#locating-peaks-and-troughs).
+- `observer_normalized_neighborhood_return.clh`: `K=3` with `elapsedbuffer[3]`, `xbuffer[3 * N_VAR]`, `dxbuffer[3 * N_VAR]`, and `auxbuffer[3 * N_AUX]`; the anchor is sampled and `elapsedbuffer` supports exit interpolation.
 
 ### Families that carry additional per-family state beyond the K=3 history core
 
@@ -80,7 +80,7 @@ This section incorporates the recommendations in `ode_event_interpolation_note.m
 
 - Keep detection and refinement distinct: detection remains family semantics, refinement improves stored event time or event state after detection.
 - Threshold crossings remain the easiest and best-conditioned refinement target; current linear or inverse-linear crossing time helpers remain the baseline.
-- Extremum refinement remains intrinsically harder; retain bounded three-sample quadratic extrema as the stable default for current extremum families.
+- Keep both endpoint slopes for the first step and for steps where a three-point vertex cannot locate a confirmed turn.
 - For threshold crossing time/state refinement beyond inverse-linear timing, evaluate three-point quadratic interpolation on accepted-step buffers as the preferred higher-order path.
 - Do not widen interpolation order globally in this proof; higher-order dense output belongs to a separate numerics-driven decision.
 

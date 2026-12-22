@@ -51,7 +51,13 @@ print(out.get_var_mean("period"))
 print(out.get_timestamps("up"))
 ```
 
-Schmitt transitions use value boundaries, not the derivative gates of `threshold_2`. `max_event_timestamps` limits retained samples; `max_event_count` can stop integration. `SolverParams`, `ObserverParams` and legacy `observer_*` keywords remain available, but don't mix legacy observer settings with `observer_configuration`.
+Absolute Schmitt transitions use value boundaries. Normalized Schmitt also supports optional slope gates. Check the gate settings when migrating from `threshold_2`. `max_event_timestamps` limits retained records. `max_event_count` can stop integration. `SolverParams`, `ObserverParams` and legacy `observer_*` keywords remain available. Use legacy settings separately from `observer_configuration`.
+
+**Recheck event-based classifications before comparing releases.**
+
+- Peak detection now handles first-step reversals and isolated zero slopes, and keeps fitted turns in the step where the slope reverses. Neighborhood anchors accept one intermediate equality on a downward crossing. Counts, times and the step at which an event cap stops a solve can change.
+- Peaks are assigned to periods by their estimated position relative to the closing event. Schmitt uses full up-to-up periods, including the down phase. Dip uses the interpolated feature value at the closing up minus the last trough in that period. The 0.9 `threshold_2` calculation used the downstate mean as its reference. Amplitudes require a fresh trough.
+- Means omit missing pairs. With complete intervals but no eligible trough, Schmitt `active dip` and `local_max` amplitude return `NaN` for all three statistics. Filter missing measurements before classifying. A finite mean can represent partial coverage. Retained event accessors preserve primary events at time zero and gaps before later secondary events.
 
 Check `out.get_feature_names()` before exporting data. For Schmitt readouts, use `"up duration"`, `"down duration"` and `"active dip"` instead of `"upDuration"`, `"downDuration"` and `"activeDip"`. Compare the definition of `"n maxima"` with your use of `"peaks"` before substituting it. See the [observer guide](docs/observers.md) for each family's outputs.
 

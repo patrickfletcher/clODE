@@ -20,6 +20,19 @@ clODE includes seven observer families, each optimized for a different workflow.
 
 Use `get_feature_names()` on a simulator or the returned `ObserverOutput` to see all available feature names for your chosen observer.
 
+## If a nearly constant trace produces events
+
+Small numerical fluctuations can cross an event threshold, especially when
+normalization stretches a tiny range across the full threshold scale. Set
+`min_amp` in the units of `event_var` to ignore traces whose range stays
+below a meaningful floor. The default is `0.0`.
+
+Start with a trace you expect to be quiet and one with the smallest oscillation
+you want to keep. Choose a floor above the quiet range and below the oscillation
+range, then check both counts. For example, if calcium triggers events and
+voltage supplies the peaks, use the calcium range. See the
+[worked example](numerical_accuracy.md#amplitude-floor-with-min_amp).
+
 ## Configuring Your Chosen Observer
 
 Each observer family has a preferred semantic configuration class. Pass it to the constructor or call `set_observer_configuration(...)` before running `features()`:
@@ -45,7 +58,7 @@ simulator = clode.FeatureSimulator(
 - `Observer.threshold_crossing`: `threshold` is an absolute value in state-variable units.
 - `Observer.normalized_threshold_crossing`: `threshold` is a fraction of the warmup-pass amplitude of `event_var`.
 
-Across the event-triggering observers, `event_var` owns the trigger geometry and the `min_amp` gate. `feature_var` chooses the extrema/amplitude channel on the families that split trigger geometry from measurement, so threshold, Schmitt, and neighborhood-return can detect events on one state variable and measure oscillation readouts on another.
+`event_var` selects the trigger. For threshold, Schmitt and neighborhood observers, `feature_var` selects the channel used for peak counts and amplitudes.
 
 ### Schmitt-Trigger Observers
 

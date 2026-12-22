@@ -72,15 +72,19 @@ The current tree includes direct tests for:
 - semantic config round-trips for threshold and Schmitt families, including normalized Schmitt with optional slope gates (`dx_up_threshold`, `dx_down_threshold`)
 - Schmitt threshold validation (`x_up_threshold >= x_down_threshold`)
 - rejection of derivative-threshold knobs on absolute `schmitt_trigger` and unit-interval validation on `normalized_schmitt_trigger`
-- Schmitt `active dip` computed as interpolated feature-channel value at up-transition minus the last local minimum across value-only and slope-gated crossings
+- Schmitt `active dip` uses the last eligible trough within an up-to-up period, including separate eligibility for amplitude. See [missing measurements](../../docs/observers.md#missing-measurements).
 - normalized-threshold range validation and positive neighborhood radius validation
 - feature-name/readout expectations for threshold and Schmitt families
-- local-max three-sample timestamp refinement behavior
+- first-step and isolated-zero reversals, extrema in the slope bracket, and ordering by step fraction when a feature turn and trigger coincide
 
 See:
 
 - `test/test_simulation_contracts.py`
 - `test/test_features.py`
+- `test/core_numerics/test_observer_localization.py`
+- `test/core_numerics/test_observer_minima.py`
+- `test/core_numerics/test_observer_event_order.py`
+- `test/kernel_components/test_kernel_math.py`
 
 ## Active design work (explicitly not implementation facts)
 

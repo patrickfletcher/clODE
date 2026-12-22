@@ -144,18 +144,22 @@ If `matplotlib` is available, the script also produces a summary figure.
 
 ## Observer Safeguards for Oscillatory Features
 
-Some observer modes are intentionally tuned for oscillatory behavior. In those workflows, the right response to numerical fragility is often not only a different arithmetic scheme, but also a user-configurable guard that says which events are meaningful enough to count.
-
 ### Amplitude floor with `min_amp`
 
-On a tiny sinusoid with total range about $10^{-3}$:
+The floor applies to the observed peak-to-peak range of `event_var`, even
+when the thresholds are normalized. In the synthetic sine example in
+`examples/single_precision_accuracy.py`, the signal ranges from −0.0005 to
++0.0005. Its total range is 0.001.
 
-- a `normalized_schmitt_trigger`-style event count with `min_amp = 0` reports 20 up-events across the sampled window
-- the same trace with `min_amp = 2 \times 10^{-3}` reports 0 events
+| `min_amp` | Up events | Reason |
+| ---: | ---: | --- |
+| 0 | 20 | The normalized levels follow the tiny oscillation. |
+| 0.002 | 0 | The range stays below the chosen floor. |
 
-This encodes the smallest oscillation that is physically or scientifically meaningful for the workflow.
-
-Across the current event-triggering semantic observers, `min_amp` is always a gate on variation in `event_var`. One-pass families evaluate that gate on the live pass directly, while the normalized families seed it from warmup-derived `event_var` variation before continuing the observed pass.
+Choose the floor for your model and units. Once the range has reached the floor,
+small ripples can still produce crossings. An early transient can open the gate
+for the rest of the observation, so consider advancing past it before measuring.
+See [how detection works](observers.md#how-detection-works) for warmup behavior.
 
 ### Schmitt-trigger-style hysteresis with separate up/down thresholds
 
@@ -166,9 +170,9 @@ On a coarse sine wave with a high-frequency ripple superimposed:
 - a single threshold (`x_up = x_down = 0.5` in normalized coordinates) reports 100 up-events
 - a clear hysteresis gap (`x_up = 0.65`, `x_down = 0.35`) returns the expected coarse-cycle count of 20 up-events
 
-Using `x_up > x_down` is intentional here. It is the same basic idea as a Schmitt trigger: do not treat every ripple near the boundary as a new event.
-
-Semantic Schmitt families do not expose derivative thresholds. Use hysteresis (`x_up_threshold > x_down_threshold`) and `min_amp` for event-selection robustness.
+A hysteresis gap requires the signal to return to the lower boundary before
+another up event can count. Only `normalized_schmitt_trigger` also supports
+[optional slope gates](observers.md#how-detection-works).
 
 ## Threshold-Crossing Timestamp Alternatives
 
@@ -188,16 +192,28 @@ These results show why inverse-linear interpolation is a practical choice for st
 
 That caveat is real rather than theoretical. On ripple-heavy traces, one coarse timestep can contain multiple threshold crossings, which makes any single-crossing interpolation model ambiguous. In those cases, smaller `dt` or double precision is the safer choice.
 
-## Local-Extremum Localization from a Three-Sample Buffer
+## Locating peaks and troughs
 
-The example script compares direct sampled maxima against the bounded three-sample quadratic refinement used by `local_max`.
+The sign of the **slope** brackets a turn. The largest or smallest of three **values** can lie outside that bracket. For example, let `u = t - 5` and `x = 3u/16 - u³`.
 
-On a coarsely sampled sine wave:
+| Time | 4 | 5 | 6 |
+| --- | ---: | ---: | ---: |
+| Value | 0.8125 | 0 | −0.8125 |
+| Slope | −2.8125 | +0.1875 | −2.8125 |
 
-- taking the buffered sample maximum directly gives a mean peak-time error of about `5.15e-2` and a mean peak-value error of about `1.78e-3`
-- fitting a quadratic vertex on the same three samples reduces the mean peak-time error to about `3.57e-4` and the mean peak-value error to about `2.66e-5`
+The samples decrease throughout, yet the curve has a trough at 4.75 and a peak at **5.25**. Reporting the largest sample at 4 would place the peak before the positive slope at 5. This can also put a peak on the wrong side of a trigger.
 
-This comparison shows why `local_max` uses bounded three-sample refinement, but local-extremum detection is still an accuracy hotspot. If peak timing matters strongly, the safe user-side choices are still a smaller `dt` or double precision.
+`local_max` and the extrema used for derived features share these rules.
+
+1. Require a slope reversal. For one zero between opposite signs, take that sample exactly. A zero alone does not establish a turn.
+2. For opposite endpoint slopes, use a quadratic through three values at their actual time spacings when its vertex has the correct curvature, lies in the most recent step and is at least as extreme as both endpoints.
+3. On the first step or if the quadratic fails those checks, fit a cubic Hermite curve to the two endpoint values and slopes. Use its stationary point inside the step. If no usable fit remains, keep the more extreme of those two endpoints.
+
+For a retained extremum, the other state and auxiliary coordinates use the same time fraction, with a quadratic through their three values or linear interpolation when needed. They are estimates, even if the event time is exact. Threshold and neighborhood records use linear interpolation along the accepted segment.
+
+The `single_precision_accuracy.py` sine example isolates the three-sample quadratic. Its mean peak-time error falls from about `5.15e-2` for the sample maximum to `3.57e-4` for the fitted vertex. It does not benchmark the full detector or guarantee accuracy for a particular model.
+
+**Check resolution before interpreting a change in spike count.** Halve `dt` for fixed steps or reduce `dtmax` and tighten tolerances for adaptive steps. Compare event times, counts and the signal range, then repeat in double precision where available. A tiny range can normalize roundoff into apparent oscillations. A smaller step can resolve missed structure, while extra precision alone cannot separate multiple turns hidden in one step. See the [observer guide](observers.md#how-detection-works) for equality and plateau behavior.
 
 ## Neighborhood-Return Exit Times
 
@@ -217,8 +233,7 @@ That reduces coarse-step bias in the stored exit times without changing the samp
 - Use a real hysteresis gap (`x_up_threshold > x_down_threshold`) when crossings chatter.
 - Schmitt-trigger families store threshold-transition times with inverse-linear interpolation; the example script also compares that choice with Hermite interpolation on smooth monotone crossings.
 - `normalized_neighborhood_return` keeps sampled anchors and stores exit times from the normalized ball with full-state linear segment interpolation.
-- Set `min_amp` above the numerical or measurement floor you want to ignore and below the smallest oscillation you still care about.
-- `local_max` uses bounded three-sample quadratic refinement, but a smaller `dt` or double precision is still the safer choice when peak timing matters strongly.
+- Set `min_amp` in the units of `event_var`. Check the range of `feature_var` separately if you use two channels.
 - Validate event-sensitive settings on one representative trajectory before launching a large ensemble sweep.
 
 For the runnable script inventory, see [examples.md](examples.md). For throughput-oriented timing notes, see [performance_notes.md](performance_notes.md).

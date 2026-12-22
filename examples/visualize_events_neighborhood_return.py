@@ -22,7 +22,7 @@ def interpolate_ball_exit(
         (start_point[0], end_point[0], anchor_point[0], x_range),
         (start_point[1], end_point[1], anchor_point[1], y_range),
     ):
-        if np.isclose(axis_range, 0.0):
+        if axis_range <= 0.0:
             continue
         normalized_start = (start_value - anchor_value) / axis_range
         normalized_delta = (end_value - start_value) / axis_range
@@ -54,10 +54,11 @@ def neighborhood_return_events(
     anchor_threshold: float,
     radius: float,
 ):
-    x_min = float(np.min(x_values))
-    x_max = float(np.max(x_values))
-    y_min = float(np.min(y_values))
-    y_max = float(np.max(y_values))
+    # Warmup uses accepted endpoints. The initial sample starts the live pass.
+    x_min = float(np.min(x_values[1:]))
+    x_max = float(np.max(x_values[1:]))
+    y_min = float(np.min(y_values[1:]))
+    y_max = float(np.max(y_values[1:]))
     x_range = x_max - x_min
     y_range = y_max - y_min
     x_threshold = x_min + anchor_threshold * x_range
@@ -71,15 +72,20 @@ def neighborhood_return_events(
 
     for index in range(1, len(times)):
         if not found_anchor:
-            if x_values[index - 1] > x_threshold and x_values[index] < x_threshold:
+            from_above = x_values[index - 1] > x_threshold or (
+                index >= 2
+                and x_values[index - 1] == x_threshold
+                and x_values[index - 2] > x_threshold
+            )
+            if from_above and x_values[index] < x_threshold:
                 found_anchor = True
                 anchor_index = index
                 anchor_point = (float(x_values[index]), float(y_values[index]))
                 in_neighborhood = True
             continue
 
-        normalized_dx = 0.0 if np.isclose(x_range, 0.0) else (x_values[index] - anchor_point[0]) / x_range
-        normalized_dy = 0.0 if np.isclose(y_range, 0.0) else (y_values[index] - anchor_point[1]) / y_range
+        normalized_dx = 0.0 if x_range <= 0.0 else (x_values[index] - anchor_point[0]) / x_range
+        normalized_dy = 0.0 if y_range <= 0.0 else (y_values[index] - anchor_point[1]) / y_range
         last_in_neighborhood = in_neighborhood
         in_neighborhood = normalized_dx * normalized_dx + normalized_dy * normalized_dy < radius * radius
         if last_in_neighborhood and not in_neighborhood:

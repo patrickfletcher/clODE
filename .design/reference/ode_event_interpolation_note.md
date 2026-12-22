@@ -4,24 +4,11 @@ Purpose: capture practical interpolation and event-refinement guidance for obser
 Read when: choosing event-time or event-state refinement methods, deciding minimum sample buffers for observer families, or updating shared interpolation helpers.
 Update when: clODE adopts new interpolation helpers or event-detection semantics change materially.
 
-## Fast path
+## Current methods
 
-- For current observer implementation scope, this note is guidance input to `.design/reference/observer_solution_buffer_audit.md`.
-- Current practical stance:
-  - inverse-linear interpolation remains the default threshold-crossing timestamp refinement baseline.
-  - bounded three-point quadratic interpolation is the preferred higher-order follow-through for threshold crossing and extremum refinement on accepted-step buffers.
-- Cubic Hermite interpolation should not be treated as current follow-on direction for observer event refinement.
-
-## Bottom line
-
-- Threshold crossings and extrema should be treated differently:
-  - threshold crossings: start with inverse-linear interpolation, then evaluate three-point quadratic refinement for better error order where buffer geometry supports it.
-  - extrema: continue using bounded three-point quadratic refinement on accepted-step buffers.
-- The currently preferred refinement progression is:
-  1. sampled event detection semantics
-  2. inverse-linear threshold timestamp refinement (already deployed in current kernels where applicable)
-  3. three-point quadratic threshold time/state refinement using accepted-step buffers
-- Any higher-complexity interpolants should require strong empirical evidence beyond these two stages.
+- Threshold crossing times use inverse-linear interpolation. Keep three-point quadratic threshold refinement as a separate experiment. Check coarse and multi-crossing steps before changing the default.
+- Extremum detection uses slopes. Follow the [bracket and fit rules](../../docs/numerical_accuracy.md#locating-peaks-and-troughs) for both primary and derived measurements. The endpoint Hermite fallback applies only to a confirmed reversal with insufficient or unsuitable quadratic data. A first-step reversal has two endpoints, and three collinear samples can still enclose a turn. Neither case supports a reliable three-sample vertex.
+- Neighborhood anchors remain sampled. Exit time uses the boundary intersection with the straight state segment. Compare feature turns and exits by their fractions of the same step.
 
 ## Buffer geometry guidance
 
@@ -49,5 +36,8 @@ Earlier Hermite-forward exploration is archived for reference only:
 - `clode/kernels/observers/observer_normalized_schmitt_trigger.clh`
 - `clode/kernels/observers/observer_local_maximum.clh`
 - `clode/kernels/observers/observer_normalized_neighborhood_return.clh`
+- `clode/kernels/observers/observer_feature_extrema.clh`
+- `test/core_numerics/test_observer_localization.py`
+- `test/core_numerics/test_observer_event_order.py`
 - `test/kernel_components/test_kernel_math.py`
 - `test/test_features.py`
