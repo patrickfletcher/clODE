@@ -15,7 +15,7 @@ This note is not a backlog and does not override the root `.design` docs.
 ### Numerical And Scientific Priorities
 
 - Preserve numerical behavior and correctness before simplifying internals or broadening scope.
-- Treat the current OpenCL ensemble execution model as core to the package: one work-item advances one ODE instance, builds are specialized by precision, stepper, observer, and problem shape, and Python-side array layout remains Fortran-order unless there is an explicit design decision to change it.
+- One work-item advances one ODE instance. Builds specialize by precision, stepper, observer and problem shape. Preserve the [member indexing and device layout](pyopencl_leverage_audit.md#member-indexing-and-device-layout) contract. Grid coordinates map to members in C order. Device matrices pack members contiguously within each component.
 - Keep feature extraction as a first-class workflow, not a side effect of trajectory simulation. Stateful observers and on-device feature or event computation are part of clODE's distinctive value.
 - Treat robust single-precision mitigation as part of the product value for long-window and large-origin ensemble workflows, and widen mitigation scope only when the empirical evidence stays clear.
 - Prefer exact-solution, contract, and parity-style regressions when changing numerical or semantic behavior.

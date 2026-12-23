@@ -259,6 +259,65 @@ def test_set_solver_parameters_resets_device_dt() -> None:
     np.testing.assert_allclose(np.asarray(simulator.get_dt()).reshape(-1), [0.025])
 
 
+def test_grid_diagnostics_match_observer_cells_and_final_state_rows() -> None:
+    # Euler halves x each step. Four members cross 1 before the end of the window.
+    simulator = make_feature_simulator(
+        "stable_linear",
+        stepper=clode.Stepper.euler,
+        t_span=(10.0, 14.0),
+        dt=1.0,
+        observer=clode.Observer.threshold_crossing,
+        observer_configuration=clode.ThresholdCrossingConfig(
+            event_var="x", direction="falling", threshold=1.0, max_event_count=1,
+        ),
+    )
+    x0 = np.asfortranarray([[1.5, 3.0, 24.0], [48.0, 6.0, 3.0]])
+    simulator.set_ensemble(variables={"x": x0})
+    output = simulator.features()
+    assert output is not None
+
+    steps = np.array([[1, 2, 4], [4, 3, 2]])
+    crossed = steps < 4
+    np.testing.assert_array_equal(output.get_var_count("event"), crossed)
+    np.testing.assert_array_equal(
+        simulator.get_status(),
+        np.where(crossed, clode.SolverStatus.TERMINAL_EVENT_REACHED, clode.SolverStatus.COMPLETED),
+    )
+    np.testing.assert_array_equal(simulator.get_step_count(), steps)
+    np.testing.assert_array_equal(simulator.get_final_time(), 10.0 + steps)
+    np.testing.assert_array_equal(simulator.get_final_state()[:, 0], (x0 * 0.5**steps).ravel())
+
+
+@pytest.mark.parametrize("solve", ["transient", "trajectory"])
+def test_adaptive_grid_diagnostics_match_flat_members(solve: str) -> None:
+    simulator = make_trajectory_simulator(
+        "stable_linear",
+        stepper=clode.Stepper.dormand_prince,
+        t_span=(0.0, 1.0),
+        dt=0.125,
+        dtmax=0.5,
+        abstol=1e-6,
+        reltol=1e-4,
+    )
+    rates = np.array([[0.2, 2.0, 3.0], [4.0, 6.0, 9.0]])
+
+    def run(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        simulator.set_ensemble(parameters={"a": values, "b": 0.0})
+        if solve == "transient":
+            simulator.transient(update_x0=False, fetch_results=False)
+        else:
+            simulator.trajectory(update_x0=False, fetch_results=False)
+        np.testing.assert_array_equal(simulator.get_status(), clode.SolverStatus.COMPLETED)
+        return simulator.get_last_accepted_dt(), simulator.get_dt()
+
+    # Compare the same members on the same device without prescribing an adaptive mesh.
+    flat = run(rates.ravel())
+    grid = run(rates)
+    for reference, actual in zip(flat, grid):
+        assert np.ptp(reference) > 0
+        np.testing.assert_array_equal(actual, reference.reshape(rates.shape))
+
+
 def test_get_status_reports_max_steps_exhaustion() -> None:
     simulator = make_simulator(
         "stable_linear",
