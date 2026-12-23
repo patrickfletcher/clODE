@@ -4,7 +4,7 @@
 
 ## Install from a source checkout
 
-Use Python 3.12 for a new environment. The current package requires Python 3.10 or newer.
+Use Python 3.12 for a new environment. The package requires Python 3.11 or newer.
 From the root of the [clODE checkout](https://github.com/patrickfletcher/clODE), create and activate an environment:
 
 ```bash

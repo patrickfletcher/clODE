@@ -2,7 +2,7 @@
 
 ## 0.10.0 (unreleased)
 
-clODE now ships a pure-Python wheel with OpenCL kernels. PyOpenCL builds the kernels for a single selected CPU or GPU. Building the clODE package no longer requires a C++ compiler or Bazel. The MATLAB bindings are not included.
+clODE requires Python 3.11 or newer and ships a pure-Python wheel with OpenCL kernels. PyOpenCL builds the kernels for a single selected CPU or GPU. Building the clODE package no longer requires a C++ compiler or Bazel. The MATLAB bindings are not included.
 
 - Define a reusable model with `InitialValueProblem`, or pass variables, parameters and a right-hand side directly to a simulator.
 - Select summary reductions or use event observers to retain transition times and corresponding state and auxiliary values.

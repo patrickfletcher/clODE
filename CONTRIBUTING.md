@@ -4,7 +4,7 @@ Contributions are welcome. Keep changes scoped, keep public wording aligned with
 
 ## Development setup
 
-Use Python 3.12 for development (the package currently requires 3.10 or newer).
+Use Python 3.12 for development. The package requires Python 3.11 or newer.
 From the repository root, create a local environment and activate it:
 
 ```bash
