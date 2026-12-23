@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-import sys
 from typing import Sequence
 
 import numpy as np
@@ -15,7 +14,6 @@ from ..observers.types import (
     SummaryObserverSelection,
 )
 from ..problem._core import ProblemInfo, RhsSource
-from ..runtime import CLDeviceType
 from ..simulation._state import SolverStatus
 from ..simulation.params import (
     IntegrationSettings,
@@ -745,23 +743,6 @@ class OpenCLTrajectoryExecutor(OpenCLTransientExecutor):
         return self._trajectory_buffers
 
 
-def _feature_local_size(
-    device: object, observer: str, ensemble_size: int
-) -> tuple[int] | None:
-    # On this Windows CPU driver, automatic sizing and groups of 16 can
-    # crash the process in normalized Schmitt sweeps. Initialization can
-    # also fail with many retained events. Groups must divide the global size.
-    if (
-        sys.platform == "win32"
-        and observer == "normalized_schmitt_trigger"
-        and getattr(device, "vendor_id", None) == 0x8086
-        and getattr(device, "driver_version", None) == "2022.13.3.0.16_160000"
-        and int(getattr(device, "type", 0)) & int(CLDeviceType.DEVICE_TYPE_CPU)
-    ):
-        return (8,) if ensemble_size % 8 == 0 else (1,)
-    return None
-
-
 class OpenCLFeatureExecutor(OpenCLTransientExecutor):
     def __init__(
         self,
@@ -844,9 +825,7 @@ class OpenCLFeatureExecutor(OpenCLTransientExecutor):
             self._runtime.queue,
             kernel,
             (buffers.ensemble_size,),
-            _feature_local_size(
-                self._runtime.device, self._observer_name, buffers.ensemble_size
-            ),
+            None,
         ).wait()
         if self._requested_window_collapses_in_runtime_precision():
             self._upload_no_progress_status(buffers)
@@ -906,9 +885,7 @@ class OpenCLFeatureExecutor(OpenCLTransientExecutor):
             self._runtime.queue,
             kernel,
             (buffers.ensemble_size,),
-            _feature_local_size(
-                self._runtime.device, self._observer_name, buffers.ensemble_size
-            ),
+            None,
         ).wait()
         self._runtime.queue.finish()
         self._observer_initialized = True

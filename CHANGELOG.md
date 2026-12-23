@@ -8,6 +8,7 @@ clODE now ships a pure-Python wheel with OpenCL kernels. PyOpenCL builds the ker
 - Select summary reductions or use event observers to retain transition times and corresponding state and auxiliary values.
 - Inspect per-simulation completion status, step count and last accepted step size. Continued solves preserve each simulation's attained time and state.
 - Fixed a write past the end of trajectory buffers. [Trajectory capacity](docs/trajectory_simulation.md#choosing-storage-and-checking-for-an-early-stop) includes the initial point. Members that fill storage early stop at the last saved sample and report `OUTPUT_CAPACITY_REACHED` unless the step limit also applies. Both `max_store` and `nout` must be positive.
+- See [known runtime issues](docs/install.md#known-runtime-issues) before running adaptive ensembles on PoCL 7.2 CPUs or large normalized Schmitt ensembles on Windows Intel CPUs.
 - Compensated time and mean accumulation reduce loss of precision in long single-precision runs. Event-time interpolation and step-stage timing can change numerical results.
 - **Schmitt `active dip` and `local_max` amplitude can now return `NaN`.** This happens when at least one interval is complete but none contains a detected trough. [Check for missing measurements](docs/observers.md#missing-measurements) before classifying or averaging results.
 

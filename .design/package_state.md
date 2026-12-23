@@ -39,7 +39,7 @@ Update when: canonical module homes, public compatibility surfaces, packaging ru
 ## Live Constraints And Debt
 
 - The runtime is single-device only. Any future multi-device execution needs a dedicated API and execution model.
-- Linux CI uses PoCL 5.0. Selecting a PoCL CPU reporting driver `7.2` warns about observed adaptive ensemble end-time and summary-mean errors without changing compiler settings. See `docs/install.md` for the diagnostic; the root cause is not established.
+- Linux CI uses PoCL 5.0. See [known runtime issues](../docs/install.md#known-runtime-issues) for incorrect adaptive results on PoCL 7.2 CPUs and normalized Schmitt crashes on a Windows Intel CPU driver. The PoCL warning is advisory. Both observer launches use the runtime's default work-group size and compiler options do not vary by driver.
 - Trajectory storage uses a sample count from kernel to host. Slot zero holds the initial point. A member that fills storage early stops at the retained state with `OUTPUT_CAPACITY_REACHED`, subject to the shared end-time and step-budget precedence.
 - Simulators still carry compatibility delegates and cached mirrors alongside the IVP; richer IVP-side batch helpers such as grids, random sampling, and quasi-random sampling are still missing.
 - `SolverState` is a useful first pass, but there is still no matched device-side per-work-item solver-state object for current time or richer stepping diagnostics beyond the surfaced per-item status, step-count, and last-accepted-step-width buffers.
