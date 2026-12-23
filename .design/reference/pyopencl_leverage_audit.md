@@ -24,7 +24,7 @@ For each buffer, identify which solve produced it and which elements that solve 
 | --- | --- |
 | Final state, time and step diagnostics | Each solve kernel writes a result for every member, including on early exits. Read it only while the executor has a current result. |
 | Trajectory times, states, slopes and auxiliaries | [The kernel](../../clode/kernels/trajectory.cl) writes slots `0 <= slot < nStored[member]`. Validate all counts against capacity before downloading any field. Skip a field of width zero even when the kernel argument needs a placeholder buffer. |
-| Observer feature table | Each observer's `finalizeFeatures` must write every declared column for every member, including unused event records. [Initialization](../../clode/_opencl/executors.py) clears persistent observer state. The feature table is a separate allocation. Event count alone cannot tell which secondary records are present. |
+| Observer feature table | Each observer's `finalizeFeatures` must write every declared column for every member, including unused event records. [Initialization](../../clode/_opencl/executors.py) clears persistent observer state. It preserves the separate feature table and the validity of both eager and deferred reads. Event count alone cannot tell which secondary records are present. |
 
 For counts `[2, 4]` and capacity 8, [BufferManager](../../clode/_opencl/buffers.py) copies four slots in device precision. The device order is slot, component, member, with member varying fastest. Slots 2 and 3 of the first member are gaps inside that contiguous transfer. Clear only those gaps **before** converting to float64. The [simulator](../../clode/simulation/trajectory.py) returns two and four samples respectively.
 

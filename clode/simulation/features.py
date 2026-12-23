@@ -436,7 +436,11 @@ class FeatureSimulator(Simulator):
 		return self._integrator.is_observer_initialized()
 
 	def initialize_observer(self) -> None:
-		"""Run the observer warmup pass, if the active observer requires one."""
+		"""Prepare the observer for the next solve, preserving the last readout.
+
+		Results deferred with `features(fetch_results=False)` remain available
+		through `get_observer_results()` after warmup.
+		"""
 		self._ensure_cl_program()
 		self._integrator.initialize_observer()
 

@@ -881,6 +881,7 @@ class OpenCLFeatureExecutor(OpenCLTransientExecutor):
             feature_buffers,
             self._observer_runtime_settings,
         )
+        # Warmup resets observer state but leaves the last feature table intact.
         self._buffer_manager.clear_observer_state(feature_buffers, buffers.ensemble_size)
         kernel = self._program_bundle.kernels["initializeObserver"]
         kernel.set_args(
@@ -906,7 +907,6 @@ class OpenCLFeatureExecutor(OpenCLTransientExecutor):
         ).wait()
         self._runtime.queue.finish()
         self._observer_initialized = True
-        self._feature_cache.invalidate()
 
     def is_observer_initialized(self) -> bool:
         return self._observer_initialized

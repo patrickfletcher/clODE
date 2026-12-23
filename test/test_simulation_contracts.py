@@ -1206,6 +1206,45 @@ def test_feature_simulator_rejects_unknown_observer_variable_names() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    "observer", [clode.Observer.summary, clode.Observer.normalized_threshold_crossing]
+)
+@pytest.mark.parametrize("fetch_results", [False, True], ids=["deferred", "eager"])
+def test_observer_warmup_preserves_last_result(
+    observer: clode.Observer, fetch_results: bool
+) -> None:
+    def new_simulator() -> clode.FeatureSimulator:
+        return make_feature_simulator(
+            "hopf_normal_form",
+            stepper=clode.Stepper.rk4,
+            t_span=(0.0, 8.0),
+            dt=0.0625,
+            observer=observer,
+            observer_max_event_timestamps=4,
+        )
+
+    reference = new_simulator()
+    first = reference.features()
+    second = reference.features(initialize_observer=True)
+    assert first is not None and second is not None
+    assert not np.array_equal(first.to_ndarray(), second.to_ndarray(), equal_nan=True)
+
+    simulator = new_simulator()
+    simulator.initialize_observer()
+    with pytest.raises(ValueError, match="Must run features"):
+        simulator.get_observer_results()
+
+    result = simulator.features(fetch_results=fetch_results)
+    assert (result is not None) == fetch_results
+    simulator.initialize_observer()
+    saved = simulator.get_observer_results()
+    np.testing.assert_array_equal(saved.to_ndarray(), first.to_ndarray())
+
+    updated = simulator.features()
+    assert updated is not None
+    np.testing.assert_array_equal(updated.to_ndarray(), second.to_ndarray())
+
+
 def test_features_initialize_observer_path_refreshes_results() -> None:
     simulator = make_feature_simulator(
         "stable_linear",

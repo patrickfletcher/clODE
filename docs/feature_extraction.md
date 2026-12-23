@@ -186,6 +186,8 @@ Use the explicit controls when you want something else:
 - `shift_x0()` and `shift_tspan()` expose the state and time handoff separately when you want to manage them yourself
 - `initialize_observer=True` reruns the observer initialization path instead of continuing the previous observer state
 
+If you defer a read with `features(fetch_results=False)`, you can still call `get_observer_results()` after an explicit `initialize_observer()`. Warmup prepares the next solve and leaves the last output available. Fetch it before the next `features()` call replaces it.
+
 `get_tspan()` reports the nominal requested window stored on the simulator. `get_final_time()` reports the attained absolute final time for each ensemble member. That distinction matters mostly when you are branching from an existing solve or resetting a workflow to a new shared start time.
 
 For full continuation semantics, solver diagnostics, and split-window examples, see [continuation.md](continuation.md).
