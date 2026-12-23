@@ -12,6 +12,8 @@ With the default `update_x0=True`, repeated `trajectory()` calls continue both s
 
 `max_store` counts samples **per ensemble member, including the initial point**. The solver then stores one sample every `nout` accepted steps. Both settings must be positive. Once the last slot fills, that member stops at the sample it just stored. With `max_store=1` only the initial point fits.
 
+Members can save different numbers of samples. Use `len(trace.t)` for each returned trace. clODE excludes unused slots before converting samples to NumPy float64, including when you defer retrieval with `fetch_results=False`.
+
 For example, with `dt=0.25`, `nout=2` and a requested interval of 0 to 1, two slots hold times 0 and 0.5. The solve stops early at 0.5. Three slots also hold time 1 and the solve completes.
 
 ```python

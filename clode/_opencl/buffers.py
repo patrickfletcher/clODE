@@ -398,51 +398,25 @@ class BufferManager:
     def download_tf(self, buffers: CommonBuffers) -> np.ndarray:
         return self._download_vector_buffer(buffers.tf, (buffers.ensemble_size,))
 
-    def download_t(
-        self, buffers: CommonBuffers, trajectory_buffers: TrajectoryBuffers
+    def download_trajectory_field(
+        self, buffer: object, n_stored: np.ndarray, width: int
     ) -> np.ndarray:
-        return self._download_vector_buffer(
-            trajectory_buffers.t,
-            (buffers.ensemble_size * trajectory_buffers.max_store,),
-        )
+        """Read through the longest trajectory using validated sample counts."""
+        if width == 0 or n_stored.size == 0:
+            return np.empty(0, dtype=np.float64)
 
-    def download_x(
-        self, buffers: CommonBuffers, trajectory_buffers: TrajectoryBuffers
-    ) -> np.ndarray:
-        return self._download_vector_buffer(
-            trajectory_buffers.x,
-            (
-                buffers.ensemble_size
-                * buffers.problem_shape.n_var
-                * trajectory_buffers.max_store,
-            ),
+        # Device order is slot, component, member (member varies fastest).
+        slots = int(n_stored.max())
+        host = np.empty((slots, width, n_stored.size), dtype=self._real_dtype)
+        self._opencl_binding.enqueue_copy(
+            self._runtime.queue, host, buffer, is_blocking=True
         )
-
-    def download_dx(
-        self, buffers: CommonBuffers, trajectory_buffers: TrajectoryBuffers
-    ) -> np.ndarray:
-        return self._download_vector_buffer(
-            trajectory_buffers.dx,
-            (
-                buffers.ensemble_size
-                * buffers.problem_shape.n_var
-                * trajectory_buffers.max_store,
-            ),
-        )
-
-    def download_aux(
-        self, buffers: CommonBuffers, trajectory_buffers: TrajectoryBuffers
-    ) -> np.ndarray:
-        if buffers.problem_shape.n_aux == 0:
-            return self._download_vector_buffer(trajectory_buffers.aux, (1,))
-        return self._download_vector_buffer(
-            trajectory_buffers.aux,
-            (
-                buffers.ensemble_size
-                * buffers.problem_shape.n_aux
-                * trajectory_buffers.max_store,
-            ),
-        )
+        if np.any(n_stored < slots):
+            # Shorter members leave gaps in the interleaved buffer. Clear them
+            # before widening since unwritten bytes may be signaling NaNs.
+            unused = np.arange(slots, dtype=n_stored.dtype)[:, None] >= n_stored
+            np.copyto(host, 0, where=unused[:, None, :])
+        return host.ravel().astype(np.float64, copy=False)
 
     def download_n_stored(
         self, buffers: CommonBuffers, trajectory_buffers: TrajectoryBuffers

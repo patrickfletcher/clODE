@@ -213,61 +213,30 @@ class TrajectorySimulator(Simulator):
 		if not self._trajectory_cache.has_result:
 			raise ValueError("Must run trajectory() before getting trajectory data")
 
-		self._trajectory_cache.n_stored = np.asarray(
-			self._integrator.get_n_stored(), dtype=np.uint32
+		cache = self._trajectory_cache
+		cache.n_stored = np.asarray(self._integrator.get_n_stored(), dtype=np.uint32)
+		slots = int(cache.n_stored.max(initial=0))
+		data_shape = (self._ensemble_size, self.num_variables, slots)
+		cache.t = np.asarray(self._integrator.get_t(), dtype=np.float64).reshape(
+			(self._ensemble_size, slots), order="F"
 		)
-		self._trajectory_cache.t = np.asarray(self._integrator.get_t(), dtype=np.float64)
-		self._trajectory_cache.x = np.asarray(self._integrator.get_x(), dtype=np.float64)
-		self._trajectory_cache.dx = np.asarray(self._integrator.get_dx(), dtype=np.float64)
-		self._trajectory_cache.aux = np.asarray(self._integrator.get_aux(), dtype=np.float64)
-
-		if self._trajectory_cache.n_stored is None:
-			raise ValueError("Must run trajectory() before getting trajectory data")
-		elif self._trajectory_cache.t is None:
-			raise ValueError("Must run trajectory() before getting trajectory data")
-		elif self._trajectory_cache.x is None:
-			raise ValueError("Must run trajectory() before getting trajectory data")
-		elif self._trajectory_cache.dx is None:
-			raise ValueError("Must run trajectory() before getting trajectory data")
-		elif self._trajectory_cache.aux is None:
-			raise ValueError("Must run trajectory() before getting trajectory data")
-
-		t_shape = (
-			self._ensemble_size,
-			self._trajectory_output_settings.max_store,
+		cache.x = np.asarray(self._integrator.get_x(), dtype=np.float64).reshape(
+			data_shape, order="F"
 		)
-		self._trajectory_cache.t = np.array(
-			self._trajectory_cache.t[: np.prod(t_shape)], dtype=np.float64
-		).reshape(t_shape, order="F")
-
-		data_shape = (
-			self._ensemble_size,
-			self.num_variables,
-			self._trajectory_output_settings.max_store,
+		cache.dx = np.asarray(self._integrator.get_dx(), dtype=np.float64).reshape(
+			data_shape, order="F"
 		)
-		self._trajectory_cache.x = np.array(
-			self._trajectory_cache.x[: np.prod(data_shape)], dtype=np.float64
-		).reshape(data_shape, order="F")
-		self._trajectory_cache.dx = np.array(
-			self._trajectory_cache.dx[: np.prod(data_shape)], dtype=np.float64
-		).reshape(data_shape, order="F")
-
-		aux_shape = (
-			self._ensemble_size,
-			len(self.aux_names),
-			self._trajectory_output_settings.max_store,
+		cache.aux = np.asarray(self._integrator.get_aux(), dtype=np.float64).reshape(
+			(self._ensemble_size, len(self.aux_names), slots), order="F"
 		)
-		self._trajectory_cache.aux = np.array(
-			self._trajectory_cache.aux[: np.prod(aux_shape)], dtype=np.float64
-		).reshape(aux_shape, order="F")
 
 		results = list()
 		for i in range(self._ensemble_size):
-			ni = self._trajectory_cache.n_stored[i]
-			ti = self._trajectory_cache.t[i, :ni].transpose()
-			xi = self._trajectory_cache.x[i, :, :ni].transpose()
-			dxi = self._trajectory_cache.dx[i, :, :ni].transpose()
-			auxi = self._trajectory_cache.aux[i, :, :ni].transpose()
+			ni = cache.n_stored[i]
+			ti = cache.t[i, :ni].transpose()
+			xi = cache.x[i, :, :ni].transpose()
+			dxi = cache.dx[i, :, :ni].transpose()
+			auxi = cache.aux[i, :, :ni].transpose()
 			result = TrajectoryOutput(
 				t=ti,
 				x=xi,

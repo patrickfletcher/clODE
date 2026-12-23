@@ -637,46 +637,57 @@ class OpenCLTrajectoryExecutor(OpenCLTransientExecutor):
         if self._buffers is None or not self._trajectory_cache.has_result:
             return []
         if self._trajectory_cache.aux is None:
-            self._trajectory_cache.aux = self._buffer_manager.download_aux(
-                self._buffers, self._require_trajectory_buffers()
+            self._trajectory_cache.aux = self._buffer_manager.download_trajectory_field(
+                self._require_trajectory_buffers().aux,
+                self._trajectory_counts(),
+                self._problem_shape.n_aux,
             )
-        return self._trajectory_cache.aux.astype(np.float64, copy=False).tolist()
+        return self._trajectory_cache.aux.tolist()
 
     def get_dx(self) -> list[float]:
         if self._buffers is None or not self._trajectory_cache.has_result:
             return []
         if self._trajectory_cache.dx is None:
-            self._trajectory_cache.dx = self._buffer_manager.download_dx(
-                self._buffers, self._require_trajectory_buffers()
+            self._trajectory_cache.dx = self._buffer_manager.download_trajectory_field(
+                self._require_trajectory_buffers().dx,
+                self._trajectory_counts(),
+                self._problem_shape.n_var,
             )
-        return self._trajectory_cache.dx.astype(np.float64, copy=False).tolist()
+        return self._trajectory_cache.dx.tolist()
 
     def get_n_stored(self) -> list[int]:
         if self._buffers is None or not self._trajectory_cache.has_result:
             return []
+        return self._trajectory_counts().tolist()
+
+    def _trajectory_counts(self) -> np.ndarray:
         if self._trajectory_cache.n_stored is None:
             self._trajectory_cache.n_stored = self._buffer_manager.download_n_stored(
-                self._buffers, self._require_trajectory_buffers()
+                self._require_buffers(), self._require_trajectory_buffers()
             )
-        return self._trajectory_cache.n_stored.tolist()
+        return self._trajectory_cache.n_stored
 
     def get_t(self) -> list[float]:
         if self._buffers is None or not self._trajectory_cache.has_result:
             return []
         if self._trajectory_cache.t is None:
-            self._trajectory_cache.t = self._buffer_manager.download_t(
-                self._buffers, self._require_trajectory_buffers()
+            self._trajectory_cache.t = self._buffer_manager.download_trajectory_field(
+                self._require_trajectory_buffers().t,
+                self._trajectory_counts(),
+                1,
             )
-        return self._trajectory_cache.t.astype(np.float64, copy=False).tolist()
+        return self._trajectory_cache.t.tolist()
 
     def get_x(self) -> list[float]:
         if self._buffers is None or not self._trajectory_cache.has_result:
             return []
         if self._trajectory_cache.x is None:
-            self._trajectory_cache.x = self._buffer_manager.download_x(
-                self._buffers, self._require_trajectory_buffers()
+            self._trajectory_cache.x = self._buffer_manager.download_trajectory_field(
+                self._require_trajectory_buffers().x,
+                self._trajectory_counts(),
+                self._problem_shape.n_var,
             )
-        return self._trajectory_cache.x.astype(np.float64, copy=False).tolist()
+        return self._trajectory_cache.x.tolist()
 
     def trajectory(self) -> None:
         if self._program_bundle is None:

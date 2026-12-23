@@ -14,7 +14,23 @@ The audit found only a narrow helper layer beyond those raw primitives:
 - `pyopencl.characterize.has_src_build_cache(...)` in `clode/_opencl/runtime.py`
 - raw build-log extraction through `Program.get_build_info(..., program_build_info.LOG)` in `clode/_opencl/program_cache.py`
 
-No repo code currently uses `cache_dir`, `MemoryPool`, `ImmediateAllocator`, `capture_call`, `enqueue_fill_buffer`, `enqueue_fill`, `enqueue_map_buffer`, `pyopencl.array`, elementwise/reduction/scan helpers, `clrandom`, `pyopencl.cltypes`, or PyOpenCL's pytest parametrization helpers.
+The [trajectory tests](../../test/kernel_components/test_trajectory_storage.py) use `enqueue_fill_buffer` to expose reads from unwritten slots. The [readback rules](#output-validity-and-readback) also apply to future buffer pooling, mapped transfers and chunking.
+
+## Output validity and readback
+
+For each buffer, identify which solve produced it and which elements that solve defined. Allocation size only bounds the addresses available. Reused storage can contain plausible values from an older solve.
+
+| Output | What makes it safe to consume |
+| --- | --- |
+| Final state, time and step diagnostics | Each solve kernel writes a result for every member, including on early exits. Read it only while the executor has a current result. |
+| Trajectory times, states, slopes and auxiliaries | [The kernel](../../clode/kernels/trajectory.cl) writes slots `0 <= slot < nStored[member]`. Validate all counts against capacity before downloading any field. Skip a field of width zero even when the kernel argument needs a placeholder buffer. |
+| Observer feature table | Each observer's `finalizeFeatures` must write every declared column for every member, including unused event records. [Initialization](../../clode/_opencl/executors.py) clears persistent observer state. The feature table is a separate allocation. Event count alone cannot tell which secondary records are present. |
+
+For counts `[2, 4]` and capacity 8, [BufferManager](../../clode/_opencl/buffers.py) copies four slots in device precision. The device order is slot, component, member, with member varying fastest. Slots 2 and 3 of the first member are gaps inside that contiguous transfer. Clear only those gaps **before** converting to float64. The [simulator](../../clode/simulation/trajectory.py) returns two and four samples respectively.
+
+Converting an unwritten float32 signaling NaN can warn or raise under strict NumPy settings. Slicing afterward is too late. Preserve nonfinite values and diagnostics within saved samples. Avoid blanket warning filters, value-based padding detection and clearing a whole device allocation on every solve.
+
+When changing the transfer layout, prefill outputs with a recognizable bit pattern, exercise unequal lengths and missing fields, and compare each saved value with the device data. Test deferred fetches and reuse as well as a fresh allocation. For a new dense observer schema, check every column after a solve with no events. A guard region beyond capacity checks excess writes independently of these read tests.
 
 ## Where clODE is already using PyOpenCL well
 
@@ -54,7 +70,7 @@ This is already the correct PyOpenCL leverage point for the current struct path.
 
 ### 2. Buffer clearing and transfer helpers
 
-`clode/_opencl/buffers.py` still clears observer data by allocating host zeros and uploading them with `enqueue_copy(...)`. No repo code uses `enqueue_fill_buffer`, `enqueue_fill`, or `enqueue_map_buffer`. This is the clearest concrete place where PyOpenCL host-side helpers might reduce unnecessary host traffic.
+`clode/_opencl/buffers.py` clears persistent observer state by allocating host zeros and uploading them with `enqueue_copy(...)`. A device-side fill could reduce host traffic here. Preserve the initialization and [output validity rules](#output-validity-and-readback) when comparing implementations.
 
 ### 3. Memory pooling
 
