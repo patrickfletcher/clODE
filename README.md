@@ -22,10 +22,14 @@ The package supports:
 
 ## Installation
 
-**0.10.0 is unreleased.** The examples below use the development version, not the 0.9.0 release on PyPI. From the root of this checkout, in a virtual environment:
+**Release candidate 0.10.0rc1** requires Python 3.11 or newer. The examples below use the 0.10 API. If you use 0.9.0 from PyPI, keep your existing environment and try the candidate in a separate one.
+
+Install the dependencies from PyPI, then fetch only clODE from TestPyPI.
 
 ```bash
-python -m pip install .
+python -m pip install "numpy>=2.0.2" "pyopencl>=2025.2"
+python -m pip install --index-url https://test.pypi.org/simple/ --no-deps --only-binary=:all: clode==0.10.0rc1
+python -m pip check
 ```
 
 You also need an OpenCL runtime for your CPU or GPU. See the [installation guide](https://patrickfletcher.github.io/clODE/install/) and [migration notes for 0.8 and 0.9 users](https://github.com/patrickfletcher/clODE/blob/main/CHANGELOG.md).
