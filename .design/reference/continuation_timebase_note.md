@@ -13,6 +13,7 @@ Historical debugging detail from the earlier observer-time rebase investigation 
 - `set_tspan()` is the explicit reset path: it updates the nominal requested window and resets device `t0` to the requested start.
 - `shift_tspan()` is the continuation path: it advances the nominal requested window by one nominal duration and copies device `tf -> t0` for the next solve.
 - Public `transient()`, `trajectory()`, and `features()` calls with `update_x0=True` now continue both state and time by default by performing the `xf -> x0` and `tf -> t0` handoff together.
+- When trajectory storage fills, the last retained sample supplies the attained time and state. This includes an initial-only stop at `max_store=1`. A solve that reaches the time or step limit between scheduled outputs can still end after its last retained sample. See `test/core_numerics/test_trajectory.py` for mixed-status continuation.
 - `advance_tspan_to_attained_final_time()` is removed. Exact attained-time continuation now lives in the `shift_tspan()` plus per-item `t0` model instead of a separate shared-final-time helper.
 - Summary and semantic event observers no longer re-sum accepted-step elapsed time on every accepted step. They consume solver-owned chunk elapsed directly and persist only chunk-start elapsed offsets plus event-local time state.
 - Monotone time bookkeeping now uses the Kahan-style `compensatedTime*` helpers. Means and other arbitrary sums stay on the Neumaier or integral helper path.

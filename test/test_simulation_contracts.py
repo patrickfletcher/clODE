@@ -5,6 +5,7 @@ import numpy as np
 
 import clode
 from clode.observers.types import EventOutputSettings
+from clode.simulation.params import TrajectoryOutputSettings
 from test.core_numerics.helpers import (
     HOPF_AUX,
     HOPF_PARAMETERS,
@@ -25,6 +26,14 @@ FIXED_DT = 0.05
 FIXED_MAX_STEPS = 512
 IN_LOOP_NO_PROGRESS_TSPAN = (1.0e6, 1.0e6 + 0.2)
 IN_LOOP_NO_PROGRESS_DT = 0.01
+
+
+@pytest.mark.parametrize("field", ["max_store", "nout"])
+@pytest.mark.parametrize("value, error", [(0, ValueError), (-1, ValueError), (2**32, OverflowError)])
+def test_trajectory_output_limits_must_fit_positive_device_fields(field, value, error):
+    for constructor in (clode.SolverParams, TrajectoryOutputSettings):
+        with pytest.raises(error, match=field):
+            constructor(**{field: value})
 
 
 @pytest.mark.parametrize("time", [0.0, 5.0])

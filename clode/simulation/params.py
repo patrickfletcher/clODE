@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 
 _MAX_UINT64 = (1 << 64) - 1
+_MAX_UINT32 = (1 << 32) - 1
 
 
 def _coerce_max_steps(value: int) -> int:
@@ -15,6 +16,15 @@ def _coerce_max_steps(value: int) -> int:
     return max_steps
 
 
+def _coerce_output_setting(name: str, value: int) -> int:
+    value = int(value)
+    if value < 1:
+        raise ValueError(f"{name} must be positive")
+    if value > _MAX_UINT32:
+        raise OverflowError(f"{name} exceeds uint32 range")
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class TrajectoryOutputSettings:
     """Internal value object for retained trajectory-sample policy."""
@@ -23,8 +33,8 @@ class TrajectoryOutputSettings:
     nout: int = 1
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "max_store", int(self.max_store))
-        object.__setattr__(self, "nout", int(self.nout))
+        object.__setattr__(self, "max_store", _coerce_output_setting("max_store", self.max_store))
+        object.__setattr__(self, "nout", _coerce_output_setting("nout", self.nout))
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,8 +86,8 @@ class SolverParams:
         abstol: Absolute tolerance for adaptive steppers.
         reltol: Relative tolerance for adaptive steppers.
         max_steps: Maximum number of integration steps per solve.
-        max_store: Maximum number of stored trajectory samples.
-        nout: Storage/output stride used by the trajectory path.
+        max_store: Positive sample capacity per trajectory, including the initial point.
+        nout: Positive number of accepted steps between stored samples.
     """
 
     dt: float = _DEFAULT_INTEGRATION_SETTINGS.dt
@@ -94,8 +104,8 @@ class SolverParams:
         self.abstol = float(self.abstol)
         self.reltol = float(self.reltol)
         self.max_steps = _coerce_max_steps(self.max_steps)
-        self.max_store = int(self.max_store)
-        self.nout = int(self.nout)
+        self.max_store = _coerce_output_setting("max_store", self.max_store)
+        self.nout = _coerce_output_setting("nout", self.nout)
 
     def copy(self) -> SolverParams:
         return SolverParams(

@@ -660,7 +660,7 @@ class OpenCLTrajectoryExecutor(OpenCLTransientExecutor):
             self._trajectory_cache.n_stored = self._buffer_manager.download_n_stored(
                 self._buffers, self._require_trajectory_buffers()
             )
-        return self._trajectory_cache.n_stored.astype(np.int32, copy=False).tolist()
+        return self._trajectory_cache.n_stored.tolist()
 
     def get_t(self) -> list[float]:
         if self._buffers is None or not self._trajectory_cache.has_result:

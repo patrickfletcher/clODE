@@ -34,10 +34,10 @@ __kernel void trajectory(
     __global realtype *x,               //stored state
     __global realtype *dx,              //stored derivatives
     __global realtype *aux,             //stored aux variables
-    __global int *nStored)              //actual number of stored timepoints
+    __global uint *nStored)             //sample count, including the initial point
 {
-    int i = get_global_id(0);
-    int nPts = get_global_size(0);
+    const size_t i = get_global_id(0);
+    const size_t nPts = get_global_size(0);
 
     realtype ti, dt, solveElapsed, solveElapsedCorrection;
     realtype p[N_PAR], xi[N_VAR], dxi[N_VAR];
@@ -76,17 +76,19 @@ __kernel void trajectory(
     //get the slope and aux at initial point
     getRHS(ti, xi, p, dxi, auxi, wi); 
 
-    //store the initial point
-    int storeix = 0;
-    t[storeix * nPts + i] = ti;
+    // Slot zero always belongs to the initial point.
+    t[i] = ti;
     for (int j = 0; j < N_VAR; ++j)
-        x[storeix * nPts * N_VAR + j * nPts + i] = xi[j];
+        x[j * nPts + i] = xi[j];
     for (int j = 0; j < N_VAR; ++j)
-        dx[storeix * nPts * N_VAR + j * nPts + i] = dxi[j];
+        dx[j * nPts + i] = dxi[j];
     for (int j = 0; j < N_AUX; ++j)
-        aux[storeix * nPts * N_AUX + j * nPts + i] = auxi[j];
-    
-	//time-stepping loop
+        aux[j * nPts + i] = auxi[j];
+
+    // The count is also the next free slot. Stop at the last retained
+    // state so a continued solve starts at the same sample.
+    uint stored = 1;
+    const uint capacity = output_settings->max_store;
     ulong step = 0;
     ulong acceptedSteps = 0;
     realtype acceptedStepDt = ZERO;
@@ -95,7 +97,7 @@ __kernel void trajectory(
     while (
         compensatedTimeValue(solveElapsed, solveElapsedCorrection) < solveDuration
         && step < settings->max_steps
-        && storeix < output_settings->max_store
+        && stored < capacity
     )
     {
 		++step;
@@ -130,14 +132,14 @@ __kernel void trajectory(
         //store every output_settings.nout'th step after the initial point
         if (step % (ulong)output_settings->nout == 0)
         {
-            ++storeix;
-            t[storeix * nPts + i] = ti;
+            t[stored * nPts + i] = ti;
             for (int j = 0; j < N_VAR; ++j)
-                x[storeix * nPts * N_VAR + j * nPts + i] = xi[j];
+                x[stored * nPts * N_VAR + j * nPts + i] = xi[j];
             for (int j = 0; j < N_VAR; ++j)
-                dx[storeix * nPts * N_VAR + j * nPts + i] = dxi[j];
+                dx[stored * nPts * N_VAR + j * nPts + i] = dxi[j];
             for (int j = 0; j < N_AUX; ++j)
-                aux[storeix * nPts * N_AUX + j * nPts + i] = auxi[j];
+                aux[stored * nPts * N_AUX + j * nPts + i] = auxi[j];
+            ++stored;
         }
     }
 
@@ -146,10 +148,10 @@ __kernel void trajectory(
         compensatedTimeValue(solveElapsed, solveElapsedCorrection) >= solveDuration,
         step >= settings->max_steps,
         false,
-        storeix >= output_settings->max_store
+        stored == capacity
     );
 
-    nStored[i] = storeix; //storeix ranged from 0 to nStored-1
+    nStored[i] = stored;
 
     //write the final solution values to global memory.
     for (int j = 0; j < N_VAR; ++j)

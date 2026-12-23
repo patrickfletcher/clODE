@@ -214,7 +214,7 @@ class BufferManager:
             n_stored=self._opencl_binding.Buffer(
                 self._runtime.context,
                 flags.WRITE_ONLY,
-                size=ensemble_size * np.dtype(np.int32).itemsize,
+                size=ensemble_size * np.dtype(np.uint32).itemsize,
             ),
         )
 
@@ -447,10 +447,12 @@ class BufferManager:
     def download_n_stored(
         self, buffers: CommonBuffers, trajectory_buffers: TrajectoryBuffers
     ) -> np.ndarray:
-        host = np.empty(buffers.ensemble_size, dtype=np.int32)
+        host = np.empty(buffers.ensemble_size, dtype=np.uint32)
         self._opencl_binding.enqueue_copy(
             self._runtime.queue, host, trajectory_buffers.n_stored, is_blocking=True
         )
+        if np.any(host == 0) or np.any(host > trajectory_buffers.max_store):
+            raise RuntimeError("Invalid trajectory sample count returned by the device")
         return host
 
     def download_features(

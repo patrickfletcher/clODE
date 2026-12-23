@@ -93,7 +93,7 @@ class FeatureCache:
 
 @dataclass(slots=True)
 class TrajectoryCache:
-    n_stored: IntArray | None = None
+    n_stored: np.ndarray[Any, np.dtype[np.uint32]] | None = None
     t: FloatArray | None = None
     x: FloatArray | None = None
     dx: FloatArray | None = None

@@ -8,6 +8,26 @@ When you call `trajectory()`, clODE returns only the trajectory samples generate
 
 With the default `update_x0=True`, repeated `trajectory()` calls continue both state and time into the next nominal window automatically. Pass `update_x0=False` when you want to inspect a window without applying that default continuation handoff afterward.
 
+## Choosing storage and checking for an early stop
+
+`max_store` counts samples **per ensemble member, including the initial point**. The solver then stores one sample every `nout` accepted steps. Both settings must be positive. Once the last slot fills, that member stops at the sample it just stored. With `max_store=1` only the initial point fits.
+
+For example, with `dt=0.25`, `nout=2` and a requested interval of 0 to 1, two slots hold times 0 and 0.5. The solve stops early at 0.5. Three slots also hold time 1 and the solve completes.
+
+```python
+traces = simulator.trajectory()
+status = simulator.get_status()
+limited = status == clode.SolverStatus.OUTPUT_CAPACITY_REACHED
+if limited.any():
+    print("Storage filled at", simulator.get_final_time()[limited])
+```
+
+An exact fit at the requested end reports `COMPLETED`. If the step budget and storage run out together before the end, `MAX_STEPS_REACHED` takes precedence. Check the status even if you defer fetching the traces.
+
+For a run of up to `N` accepted steps, `1 + ceil(N / nout)` slots let the solver reach the end without an earlier capacity stop. A final step between storage points is not automatically sampled. Use `get_final_time()` and `get_final_state()` for the attained endpoint.
+
+After a capacity stop with default continuation, the next call starts at the last retained sample and requests a **new full window**. Drop the duplicate boundary sample when joining traces. If you need to retry the original interval from its initial conditions, plan ahead with `update_x0=False` and account for the [controller and random number state](continuation.md#what-continues-automatically).
+
 ## Example - FitzHugh-Nagumo oscillator
 
 The following example simulates the FitzHugh-Nagumo oscillator with the fixed-step RK4 stepper.

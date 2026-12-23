@@ -27,6 +27,7 @@ PRIMARY_BUNDLES: dict[str, tuple[str, ...]] = {
     ),
     "numerics": (
         "test/core_numerics",
+        "test/kernel_components/test_trajectory_storage.py",
         # Exact event ordering needs controlled step endpoints, including
         # ties. Keep just these two kernel fixtures in the release gate.
         "test/kernel_components/test_kernel_math.py::test_schmitt_up_keeps_previous_trough_when_next_trough_is_in_same_step",

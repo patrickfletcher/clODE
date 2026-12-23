@@ -57,8 +57,8 @@ class TrajectorySimulator(Simulator):
 
 		This constructor accepts the same model-definition, solver, and runtime
 		selection arguments as `Simulator`. In trajectory workflows, `max_store`
-		and `nout` determine how many time samples are retained and how densely they
-		are stored.
+		includes the initial sample. Every `nout` accepted steps add another sample.
+		If storage fills early, the member stops at the last retained sample.
 		"""
 		self._trajectory_cache = TrajectoryCache()
 		self._trajectory_output_settings = _DEFAULT_TRAJECTORY_OUTPUT_SETTINGS
@@ -169,6 +169,9 @@ class TrajectorySimulator(Simulator):
 	) -> Optional[List[TrajectoryOutput] | TrajectoryOutput]:
 		"""Run a solve that stores trajectory samples.
 
+		Check `get_status()` for `SolverStatus.OUTPUT_CAPACITY_REACHED` when
+		a member fills storage before reaching the requested end time.
+
 		Args:
 			t_span: Optional time interval override for this solve.
 			update_x0: Whether to promote the final state to the next initial state
@@ -211,7 +214,7 @@ class TrajectorySimulator(Simulator):
 			raise ValueError("Must run trajectory() before getting trajectory data")
 
 		self._trajectory_cache.n_stored = np.asarray(
-			self._integrator.get_n_stored(), dtype=np.int32
+			self._integrator.get_n_stored(), dtype=np.uint32
 		)
 		self._trajectory_cache.t = np.asarray(self._integrator.get_t(), dtype=np.float64)
 		self._trajectory_cache.x = np.asarray(self._integrator.get_x(), dtype=np.float64)
@@ -260,7 +263,7 @@ class TrajectorySimulator(Simulator):
 
 		results = list()
 		for i in range(self._ensemble_size):
-			ni = self._trajectory_cache.n_stored[i] + 1
+			ni = self._trajectory_cache.n_stored[i]
 			ti = self._trajectory_cache.t[i, :ni].transpose()
 			xi = self._trajectory_cache.x[i, :, :ni].transpose()
 			dxi = self._trajectory_cache.dx[i, :, :ni].transpose()

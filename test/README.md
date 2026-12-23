@@ -17,7 +17,7 @@ The files are not being physically moved into a final long-term directory layout
 - `smoke` runs on Linux, macOS, and Windows.
 - `release` is the OpenCL-backed release gate and currently combines `frontend`, `runtime_api`, and `numerics`.
 - `opencl` is kept as a compatibility alias for `release`.
-- `extended` adds OpenCL internals, kernel components and supplemental numerical checks. Two exact observer ordering tests also run in `release` to cover boundary ties and competing troughs.
+- `extended` adds OpenCL internals, kernel components and supplemental numerical checks. The trajectory storage guards and two exact observer ordering tests also run in `release`.
 
 ## Running by bundle
 
