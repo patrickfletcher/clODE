@@ -148,6 +148,43 @@ def test_get_tspan_returns_current_device_window() -> None:
     assert simulator.get_tspan() == (1.25, 2.5)
 
 
+@pytest.mark.parametrize("method", ["shift_x0", "shift_tspan"])
+@pytest.mark.parametrize("reset", [False, True])
+def test_manual_continuation_requires_current_result(method, reset) -> None:
+    simulator = make_trajectory_simulator(
+        "stable_linear", stepper=clode.Stepper.rk4, t_span=(1.0, 2.0), dt=0.25,
+    )
+    if reset:
+        simulator.transient(update_x0=False)
+        simulator.set_tspan((10.0, 11.0))
+
+    window = simulator.get_tspan()
+    initial = simulator.get_initial_state().copy()
+    with pytest.raises(ValueError, match="simulation"):
+        getattr(simulator, method)()
+
+    # Check both the public window and the actual device inputs.
+    assert simulator.get_tspan() == window
+    trace = simulator.trajectory(update_x0=False)
+    assert trace.t[0] == window[0]
+    np.testing.assert_array_equal(trace.to_ndarray("x")[0], initial[0])
+
+
+def test_time_reset_preserves_promoted_state_before_host_fetch() -> None:
+    simulator = make_trajectory_simulator(
+        "stable_linear", stepper=clode.Stepper.rk4, t_span=(1.0, 2.0), dt=0.25,
+    )
+    simulator.transient(update_x0=False)
+    simulator.shift_x0()
+    final = simulator.get_final_state().copy()
+    simulator.set_tspan((10.0, 11.0))
+
+    np.testing.assert_array_equal(simulator.get_initial_state(), final)
+    trace = simulator.trajectory(update_x0=False)
+    assert trace.t[0] == 10.0
+    np.testing.assert_array_equal(trace.to_ndarray("x")[0], final[0])
+
+
 def test_shift_tspan_continues_from_attained_fixed_step_end() -> None:
     simulator = make_simulator(
         "stable_linear",

@@ -41,8 +41,8 @@ class SolverState:
         self.t_span = (float(t_span[0]), float(t_span[1]))
 
     def reset_problem_time(self, ensemble_shape: tuple[int, ...]) -> None:
+        # Resetting the clock leaves any pending device state transfer intact.
         self.current_time = np.full(ensemble_shape, self.t_span[0], dtype=np.float64)
-        self.problem_data_needs_pull = False
 
     def continue_problem_time(self) -> None:
         self.continue_timebase()

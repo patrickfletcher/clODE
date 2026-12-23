@@ -391,7 +391,7 @@ class OpenCLTransientExecutor:
         )
 
     def shift_tspan(self) -> None:
-        buffers = self._require_buffers()
+        buffers = self._require_continuation_result()
         start, end = self._tspan
         duration = end - start
         self._tspan = (end, end + duration)
@@ -406,7 +406,7 @@ class OpenCLTransientExecutor:
         ).wait()
 
     def shift_x0(self) -> None:
-        buffers = self._require_buffers()
+        buffers = self._require_continuation_result()
         self._opencl_binding.enqueue_copy(
             self._runtime.queue,
             buffers.x0,
@@ -552,6 +552,12 @@ class OpenCLTransientExecutor:
         if self._buffers is None:
             raise RuntimeError("Problem data has not been initialized")
         return self._buffers
+
+    def _require_continuation_result(self) -> CommonBuffers:
+        # xf and tf exist before the first solve and survive input resets.
+        if not self._transient_cache.has_result:
+            raise ValueError("Must run a simulation before continuing state or time")
+        return self._require_buffers()
 
 
 class OpenCLTrajectoryExecutor(OpenCLTransientExecutor):

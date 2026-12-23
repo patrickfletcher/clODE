@@ -380,6 +380,7 @@ class Simulator:
 			initial_state.flatten(order="F"),
 			parameters.flatten(order="F"),
 		)
+		self._solver_state.mark_problem_data_synced()
 		self._solver_state.reset_problem_time(self._ensemble_shape)
 
 	def _set_parameters(self, parameters: np.ndarray) -> None:
@@ -394,6 +395,7 @@ class Simulator:
 		self._invalidate_runtime_caches()
 		self._ivp._set_initial_state(initial_state)
 		self._integrator.set_x0(initial_state.flatten(order="F"))
+		self._solver_state.mark_problem_data_synced()
 		self._solver_state.reset_problem_time(self._ensemble_shape)
 
 	def set_tspan(self, t_span: tuple[float, float]) -> None:
@@ -418,13 +420,20 @@ class Simulator:
 
 		This preserves the requested duration while copying the attained per-item
 		final time into the solver-owned `t0` buffer for the next solve.
+
+		Raises:
+			ValueError: If no current solve result is available.
 		"""
 		self._integrator.shift_tspan()
 		self._solver_state.set_requested_window(tuple(self._integrator.get_tspan()))
 		self._solver_state.continue_timebase()
 
 	def shift_x0(self) -> None:
-		"""Promote the attained final state to the next initial state."""
+		"""Promote the attained final state to the next initial state.
+
+		Raises:
+			ValueError: If no current solve result is available.
+		"""
 		self._integrator.shift_x0()
 		self._solver_state.continue_problem_time()
 

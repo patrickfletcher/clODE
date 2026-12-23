@@ -38,6 +38,8 @@ BS23 and Dormand–Prince also reject a trial if any candidate state component, 
 
 These helpers are useful when you want to split the state and time handoff yourself instead of relying on the default repeated-call behavior.
 
+Both shift methods require a current solve result, even if you defer fetching it. They raise `ValueError` before the first solve or after an input reset invalidates the result. An early stop still produces a result. Check `get_status()` before deciding whether to continue.
+
 ## Common workflows
 
 ### Keep solving forward in equal windows
@@ -61,7 +63,7 @@ simulator.set_tspan((200.0, 250.0))
 simulator.features(update_x0=False)
 ```
 
-This changes the timebase only. Use it together with a fresh simulator or new initial conditions when you also want a full state reset.
+This keeps the current initial state, including a final state already promoted on the device. If you used `update_x0=False` and want that solve's final state at a new start time, call `shift_x0()` **before** `set_tspan()`. Use a fresh simulator or new initial conditions for a full state reset.
 
 ### Manage the handoff explicitly
 

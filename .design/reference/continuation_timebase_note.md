@@ -10,7 +10,8 @@ Historical debugging detail from the earlier observer-time rebase investigation 
 
 - Absolute simulation time is the primary semantic time concept. Chunk-local elapsed time remains solver-private numerics.
 - The runtime now persists a per-work-item solver-owned `t0` buffer. Kernels start each solve from `t0[i]` and use the shared `tspan[1] - tspan[0]` only as the requested chunk duration.
-- `set_tspan()` is the explicit reset path: it updates the nominal requested window and resets device `t0` to the requested start.
+- `set_tspan()` updates the nominal window and resets device `t0` to the requested start. It invalidates the previous result while preserving the current `x0`, including any pending fetch of that state.
+- Both manual shifts require a current solve result. Check validity before changing the nominal window or copying device buffers. See [output validity and readback](pyopencl_leverage_audit.md#output-validity-and-readback).
 - `shift_tspan()` is the continuation path: it advances the nominal requested window by one nominal duration and copies device `tf -> t0` for the next solve.
 - Public `transient()`, `trajectory()`, and `features()` calls with `update_x0=True` now continue both state and time by default by performing the `xf -> x0` and `tf -> t0` handoff together.
 - When trajectory storage fills, the last retained sample supplies the attained time and state. This includes an initial-only stop at `max_store=1`. A solve that reaches the time or step limit between scheduled outputs can still end after its last retained sample. See `test/core_numerics/test_trajectory.py` for mixed-status continuation.
@@ -63,6 +64,7 @@ Historical debugging detail from the earlier observer-time rebase investigation 
 
 ## Evidence
 
+- [Simulation contract tests](../../test/test_simulation_contracts.py) check the public window and actual first sample after rejected shifts. They also check that resetting time after `shift_x0()` preserves an unfetched state. Clear `problem_data_needs_pull` only when host and device state agree.
 - `transient.cl`, `trajectory.cl`, `features.cl`, and `initializeObserver.cl` now seed each solve from `t0[i]` and rebuild accepted times from the solver-owned chunk-local elapsed pair.
 - Fixed-step and adaptive steppers still own chunk-local compensated elapsed and stage-time reconstruction; only the absolute origin moved from shared `tspan[0]` to per-item `t0`.
 - `_opencl/buffers.py` and `_opencl/executors.py` now persist device `t0`, reset it on `set_tspan()`, and continue it with `shift_tspan()` via `tf -> t0`.
@@ -75,7 +77,7 @@ Historical debugging detail from the earlier observer-time rebase investigation 
 ## Follow-on work
 
 - Internal chunk loops and progress-oriented chunk orchestration should reuse the landed repeated-solve atom instead of adding a second kernel mode.
-- Public workflow docs under `docs/` still need a user-facing pass to explain the new default continuation behavior without dragging implementation detail into the docs.
+- Keep the [continuation guide](../../docs/continuation.md) aligned with changes to manual and automatic continuation.
 - `get_tspan()` now intentionally reports the nominal requested window rather than per-item attained starts; any future fetchable current-time surface should stay separate from that nominal-window API.
 
 ## Public-docs boundary
