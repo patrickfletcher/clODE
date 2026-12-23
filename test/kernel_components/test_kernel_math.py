@@ -1870,12 +1870,11 @@ def test_adaptive_he12_component_step_uses_compensated_relative_time_at_large_or
             realtype aux_[],
             const realtype w_[]
         ) {
-            (void)t;
             (void)x_;
             (void)p_;
-            (void)aux_;
             (void)w_;
             dx_[0] = ONE;
+            aux_[0] = t;
         }
 
         __kernel void compare_large_origin_adaptive_step(__global realtype *out) {
@@ -1902,11 +1901,14 @@ def test_adaptive_he12_component_step_uses_compensated_relative_time_at_large_or
                 naive_x[0] += effective_dt;
                 naive_t = t_new;
 
+                compensated_t = compensatedTimeFromOriginAfterStep(
+                    t_origin, solve_elapsed, solve_elapsed_correction, dt
+                );
                 do_step(
                     t_origin,
-                    &solve_elapsed,
-                    &solve_elapsed_correction,
-                    &compensated_t,
+                    solve_elapsed,
+                    solve_elapsed_correction,
+                    compensated_t,
                     compensated_x,
                     compensated_k1,
                     pars,
@@ -1915,6 +1917,7 @@ def test_adaptive_he12_component_step_uses_compensated_relative_time_at_large_or
                     err,
                     wi
                 );
+                compensatedTimeAdd(&solve_elapsed, &solve_elapsed_correction, dt);
             }
 
             out[0] = naive_t;
@@ -1922,12 +1925,13 @@ def test_adaptive_he12_component_step_uses_compensated_relative_time_at_large_or
             out[2] = compensatedTimeValue(solve_elapsed, solve_elapsed_correction);
             out[3] = naive_x[0];
             out[4] = compensated_x[0];
+            out[5] = aux[0];
         }
         """,
-        extra_options=("-DN_VAR=1", "-DN_AUX=0", "-DN_PAR=1", "-DN_WIENER=0"),
+        extra_options=("-DN_VAR=1", "-DN_AUX=1", "-DN_PAR=1", "-DN_WIENER=0"),
     )
 
-    out = np.empty(5, dtype=np.float32)
+    out = np.empty(6, dtype=np.float32)
     out_buffer = pyopencl.Buffer(runtime.context, pyopencl.mem_flags.WRITE_ONLY, out.nbytes)
 
     program.compare_large_origin_adaptive_step(runtime.queue, (1,), None, out_buffer)
@@ -1938,6 +1942,7 @@ def test_adaptive_he12_component_step_uses_compensated_relative_time_at_large_or
     assert out[2] == pytest.approx(np.float32(100.0), abs=1e-4)
     assert out[3] == pytest.approx(np.float32(0.0))
     assert out[4] == pytest.approx(np.float32(100.0), abs=5e-3)
+    assert out[5] == out[1]
 
 
 def test_fixed_stepper_reports_accepted_step_width_without_elapsed_differencing() -> None:

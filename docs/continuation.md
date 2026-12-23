@@ -22,6 +22,12 @@ Two public time views are intentionally different:
 
 They can differ after fixed-step overshoot, early termination, or diverged ensemble timing. In normal continued solves, clODE keeps using the attained per-item times internally even though `get_tspan()` still reports only the nominal window you requested.
 
+## Adaptive step limits
+
+BS23 and Dormand–Prince limit each trial to the remaining duration of the current window and to `dtmax`. This includes the initial trial, retries after an error estimate is too large, and the first step after continuation. For example, with `t_span=(0, 0.0625)` and `dt=0.25`, the largest first trial is 0.0625. If the error check passes, the solve finishes in one step. Fixed-step methods keep their configured width and can overshoot.
+
+The controller normally uses a minimum step of 16 spacings between representable times in the forward direction. This applies on either side of zero. A smaller `dtmax` or final interval takes precedence. If a trial at or below that minimum fails the error check, the member reports `STEPPER_FAILED`. If the step cannot advance the absolute time in the selected precision, it reports `NO_PROGRESS`. Neither case accepts the trial state.
+
 ## The explicit controls
 
 - `set_tspan((start, end))` resets both the nominal requested window and the hidden solver timebase to `start`
@@ -84,7 +90,7 @@ When you want a fresh observer pass on the current state instead, rerun the obse
 - `get_last_accepted_dt()` returns the width of the last accepted step
 - `get_dt()` returns the continuation step size currently stored on the device
 
-For adaptive steppers, `get_dt()` and `get_last_accepted_dt()` can differ because the controller proposes the next step size after each accepted step.
+For adaptive steppers, `get_dt()` preserves the controller's proposal even when the current window has ended. It can exceed the last accepted width or the duration of the next window. The next solve applies its own time limit before evaluating the first trial.
 
 ## Single-precision note
 

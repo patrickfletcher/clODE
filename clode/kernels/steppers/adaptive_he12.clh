@@ -6,11 +6,11 @@
 #define ADAPTIVE_STEP_MAX_SHRINK RCONST(0.5)
 #define ADAPTIVE_STEP_MAX_GROW RCONST(5.0)
 
-static inline realtype do_step(
+static inline void do_step(
     const realtype tOrigin,
-    realtype *elapsed,
-    realtype *elapsedCorrection,
-    realtype *ti,
+    const realtype elapsed,
+    const realtype elapsedCorrection,
+    const realtype tEnd,
     realtype xi[],
     realtype k1[],
     const realtype pars[],
@@ -20,12 +20,9 @@ static inline realtype do_step(
     const realtype wi[]
 )
 {
-    realtype tEnd = compensatedTimeFromOriginAfterStep(
-        tOrigin,
-        *elapsed,
-        *elapsedCorrection,
-        dt
-    );
+    (void)tOrigin;
+    (void)elapsed;
+    (void)elapsedCorrection;
     realtype xtmp[N_VAR], k2[N_VAR];
 
     // On entry k1 is the slope at the current accepted state. On return it is
@@ -51,8 +48,4 @@ static inline realtype do_step(
     getRHS(tEnd, xi, pars, k2, aux, wi); //redo k2 at actual new point - alt, don't do FSAL.
     for (int k = 0; k < N_VAR; k++) 
         k1[k] = k2[k];
-
-    compensatedTimeAdd(elapsed, elapsedCorrection, dt);
-    *ti = tEnd;
-    return dt;
 }

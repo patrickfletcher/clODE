@@ -27,41 +27,59 @@ static inline int stepper(
 )
 {
     (void)rd;
-    realtype trialTime, normErr, err[N_VAR], trialXi[N_VAR], trialK1[N_VAR];
+    realtype normErr, err[N_VAR], trialXi[N_VAR], trialK1[N_VAR];
 
     realtype proposedDt = *dt;
     *acceptedDt = ZERO;
     realtype threshold = settings->abstol / settings->reltol;
-    realtype acceptedTime = compensatedTimeFromOrigin(
-        tOrigin,
-        *solveElapsed,
-        *solveElapsedCorrection
-    );
-    realtype targetEnd = tOrigin + solveDuration;
-    realtype hmin = RCONST(16.0) * fabs(fabs(nextafter(acceptedTime, RCONST(1.1) * targetEnd)) - acceptedTime); //matches Matlab: hmin=16*eps(t)
+
+    // Measure forward spacing even before t = 0. A user cap smaller
+    // than 16 spacings still takes precedence over the controller floor.
+    const realtype spacing = nextafter(*ti, BIG_REAL) - *ti;
+    const realtype hmin = fmin(RCONST(16.0) * spacing, settings->dtmax);
+    // Subtract the running sum first to retain its low-order correction.
+    const realtype remaining = (solveDuration - *solveElapsed) + *solveElapsedCorrection;
 
     bool noFailedSteps = true;
     while (true)
     {
+        // Bound the first trial and every retry. A short final interval
+        // may be smaller than hmin and must still pass the error check.
+        const realtype stepDt = fmin(clamp(proposedDt, hmin, settings->dtmax), remaining);
+
+        // Adding a rounded remainder can miss the target by one spacing.
+        // Use the requested endpoint for every final stage, including FSAL.
         realtype trialElapsed = *solveElapsed;
         realtype trialElapsedCorrection = *solveElapsedCorrection;
-        trialTime = acceptedTime;
+        if (stepDt == remaining)
+        {
+            trialElapsed = solveDuration;
+            trialElapsedCorrection = ZERO;
+        }
+        else
+            compensatedTimeAdd(&trialElapsed, &trialElapsedCorrection, stepDt);
+
+        const realtype trialTime = compensatedTimeFromOrigin(
+            tOrigin, trialElapsed, trialElapsedCorrection
+        );
+        if (stepDt <= ZERO || trialTime <= *ti)
+            return SOLVE_STATUS_NO_PROGRESS;
+
         for (int j = 0; j < N_VAR; j++)
         {
             trialXi[j] = xi[j];
             trialK1[j] = k1[j];
         }
 
-        proposedDt = clamp(proposedDt, hmin, settings->dtmax); //limiters
-        realtype stepDt = do_step(
+        do_step(
             tOrigin,
-            &trialElapsed,
-            &trialElapsedCorrection,
-            &trialTime,
+            *solveElapsed,
+            *solveElapsedCorrection,
+            trialTime,
             trialXi,
             trialK1,
             pars,
-            proposedDt,
+            stepDt,
             aux,
             err,
             wi
@@ -79,9 +97,8 @@ static inline int stepper(
             if (stepDt <= hmin)
             {
                 *dt = hmin;
-                *acceptedDt = ZERO;
-                return -1;
-            } //pass error signal back to main loop..
+                return SOLVE_STATUS_STEPPER_FAILED;
+            }
 
             //matches matlab (double precision):
             if (noFailedSteps)
@@ -96,15 +113,11 @@ static inline int stepper(
         }
         else
         {   //accept the step, update time and solution
-            if (stepDt > ZERO && trialTime == *ti)
-            {
-                *acceptedDt = ZERO;
-                return SOLVE_STATUS_NO_PROGRESS;
-            }
             *solveElapsed = trialElapsed;
             *solveElapsedCorrection = trialElapsedCorrection;
-            acceptedTime = trialTime;
+            *ti = trialTime;
             *acceptedDt = stepDt;
+            proposedDt = stepDt;
             break;
         }
     }
@@ -113,14 +126,9 @@ static inline int stepper(
     if (noFailedSteps)
         proposedDt *= fmin(ADAPTIVE_STEP_MAX_GROW,  SAFETY_FACTOR*pow(settings->reltol / normErr, EXPON)); //matches matlab (double precision)
 
-    realtype currentElapsed = compensatedTimeValue(*solveElapsed, *solveElapsedCorrection);
-    realtype remaining = fmax(ZERO, solveDuration - currentElapsed);
-    proposedDt = fmin(proposedDt, remaining); //hit the final time exactly
-    proposedDt = clamp(proposedDt, hmin, settings->dtmax); //limiters
-
-    //update the solution and dt
-    *dt = proposedDt; //new step size to attempt on next step
-    *ti = acceptedTime;
+    // Carry the controller proposal across solves. The next trial will
+    // apply the time limit for its own window.
+    *dt = clamp(proposedDt, hmin, settings->dtmax);
     for (int j = 0; j < N_VAR; j++)
     {
         xi[j] = trialXi[j];

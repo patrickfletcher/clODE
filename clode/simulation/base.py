@@ -552,9 +552,9 @@ class Simulator:
 	def get_dt(self) -> np.ndarray:
 		"""Return per-instance continuation step sizes with shape matching the ensemble shape.
 
-		For adaptive steppers this is the next step size the controller would attempt on
-		a continued solve, not the width of the last accepted step. Use
-		`get_last_accepted_dt()` for the latter.
+		For adaptive steppers this is the controller's proposal before the next
+		window limits the trial step. Use `get_last_accepted_dt()` for the width
+		of the last accepted step.
 		"""
 		if self._solver_state.current_dt is None:
 			self._solver_state.current_dt = np.array(

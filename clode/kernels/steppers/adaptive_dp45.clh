@@ -55,11 +55,11 @@
 #define E6 RCONST(22.0)/RCONST(525.0)
 #define E7 RCONST(-1.0)/RCONST(40.0)
 
-static inline realtype do_step(
+static inline void do_step(
     const realtype tOrigin,
-    realtype *elapsed,
-    realtype *elapsedCorrection,
-    realtype *ti,
+    const realtype elapsed,
+    const realtype elapsedCorrection,
+    const realtype tEnd,
     realtype xi[],
     realtype k1[],
     const realtype pars[],
@@ -69,12 +69,6 @@ static inline realtype do_step(
     const realtype wi[]
 )
 {
-    realtype tEnd = compensatedTimeFromOriginAfterStep(
-        tOrigin,
-        *elapsed,
-        *elapsedCorrection,
-        dt
-    );
     realtype xtmp[N_VAR], k2[N_VAR], k3[N_VAR], k4[N_VAR], k5[N_VAR], k6[N_VAR], k7[N_VAR];
     //matlab: k <-> f, x <-> y, 
 
@@ -87,8 +81,8 @@ static inline realtype do_step(
     getRHS(
         compensatedTimeFromOriginAfterStep(
             tOrigin,
-            *elapsed,
-            *elapsedCorrection,
+            elapsed,
+            elapsedCorrection,
             A2 * dt
         ),
         xtmp,
@@ -104,8 +98,8 @@ static inline realtype do_step(
     getRHS(
         compensatedTimeFromOriginAfterStep(
             tOrigin,
-            *elapsed,
-            *elapsedCorrection,
+            elapsed,
+            elapsedCorrection,
             A3 * dt
         ),
         xtmp,
@@ -121,8 +115,8 @@ static inline realtype do_step(
     getRHS(
         compensatedTimeFromOriginAfterStep(
             tOrigin,
-            *elapsed,
-            *elapsedCorrection,
+            elapsed,
+            elapsedCorrection,
             A4 * dt
         ),
         xtmp,
@@ -138,8 +132,8 @@ static inline realtype do_step(
     getRHS(
         compensatedTimeFromOriginAfterStep(
             tOrigin,
-            *elapsed,
-            *elapsedCorrection,
+            elapsed,
+            elapsedCorrection,
             A5 * dt
         ),
         xtmp,
@@ -169,9 +163,5 @@ static inline realtype do_step(
         err[k] = dt * (E1 * k1[k] + E3 * k3[k] + E4 * k4[k] + E5 * k5[k] + E6 * k6[k] + E7 * k7[k]); //fourth order
         k1[k] = k7[k];                                                                                 //first same as last (FSAL) property
     }
-
-    compensatedTimeAdd(elapsed, elapsedCorrection, dt);
-    *ti = tEnd;
-    return dt;
 
 }

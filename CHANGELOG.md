@@ -7,6 +7,7 @@ clODE now ships a pure-Python wheel with OpenCL kernels. PyOpenCL builds the ker
 - Define a reusable model with `InitialValueProblem`, or pass variables, parameters and a right-hand side directly to a simulator.
 - Select summary reductions or use event observers to retain transition times and corresponding state and auxiliary values.
 - Inspect per-simulation completion status, step count and last accepted step size. Continued solves preserve each simulation's attained time and state.
+- Fixed [adaptive time limits](docs/continuation.md#adaptive-step-limits) for BS23 and Dormand–Prince. Short windows and negative start times could cause overshoot or a failed step. Continued runs now retain the controller's next proposal instead of restarting at the minimum step after a completed window. This can change sample times and event measurements.
 - Fixed a write past the end of trajectory buffers. [Trajectory capacity](docs/trajectory_simulation.md#choosing-storage-and-checking-for-an-early-stop) includes the initial point. Members that fill storage early stop at the last saved sample and report `OUTPUT_CAPACITY_REACHED` unless the step limit also applies. Both `max_store` and `nout` must be positive.
 - See [known runtime issues](docs/install.md#known-runtime-issues) before running adaptive ensembles on PoCL 7.2 CPUs or large normalized Schmitt ensembles on Windows Intel CPUs.
 - Compensated time and mean accumulation reduce loss of precision in long single-precision runs. Event-time interpolation and step-stage timing can change numerical results.

@@ -112,6 +112,31 @@ def returning_parabola(
     dx[0] = p[0] * (1.0 - t)
 
 
+@pytest.mark.parametrize("stepper", [clode.Stepper.bs23, clode.Stepper.dormand_prince])
+def test_adaptive_observer_excludes_crossing_after_window(stepper: clode.Stepper) -> None:
+    # x = t(2-t) crosses 3/4 at t = 1/2, beyond the requested window.
+    sim = clode.FeatureSimulator(
+        rhs_equation=returning_parabola,
+        variables={"x": 0.0},
+        parameters={"scale": 2.0},
+        observer=clode.Observer.threshold_crossing,
+        observer_configuration=clode.ThresholdCrossingConfig(
+            event_var="x", threshold=0.75, direction="either", max_event_timestamps=1,
+        ),
+        stepper=stepper,
+        dt=1.0,
+        dtmax=1.0,
+        t_span=(0.0, 0.25),
+        **device_kwargs_for_tests(),
+    )
+    out = sim.features()
+    assert out is not None
+    np.testing.assert_array_equal(out.get_var_count("event"), 0)
+    assert sim.get_status().item() == clode.SolverStatus.COMPLETED
+    assert sim.get_final_time().item() == 0.25
+    assert sim.get_final_state().item() == pytest.approx(0.4375)
+
+
 def test_primary_event_at_zero_and_later_event_are_retained() -> None:
     # x = t(2-t) departs from zero twice in opposite directions.
     sim = clode.FeatureSimulator(

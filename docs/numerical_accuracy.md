@@ -130,6 +130,8 @@ The example keeps that structured fixed-step reconstruction as a comparison base
 - fixed-step steppers keep a Kahan-style compensated solve-relative elapsed pair and reconstruct stage and endpoint times from `t0 + elapsed`
 - adaptive steppers use the same Kahan-style compensated solve-relative elapsed pair, with accepted step sizes instead of one constant `dt`
 
+When an [adaptive trial](continuation.md#adaptive-step-limits) uses the entire remaining duration, clODE evaluates its endpoint stages at the member's start time plus the requested duration. Adding a rounded remainder to the elapsed time can otherwise land one representable time above or below the target. The same endpoint is used for the final slope, auxiliary values and stored time. Only an accepted trial advances the solver.
+
 That unified compensated bookkeeping materially improves endpoint and elapsed-time stability, but it still does not change the underlying float32 spacing of absolute timestamps.
 
 ## How To Run The Demonstration

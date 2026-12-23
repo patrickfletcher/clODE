@@ -29,10 +29,12 @@ The clODE wheel contains the OpenCL kernel sources. PyOpenCL compiles them for t
 
 ### Known runtime issues
 
-- **PoCL 7.2 on Linux x86-64.** With `pocl-binary-distribution==7.2`, some BS23 and Dormand–Prince ensemble members stopped early and undercounted events despite reporting `COMPLETED`. Some summary means doubled. clODE warns when you select a PoCL CPU reporting driver `7.2`. Prefer PoCL 5.0 or another validated runtime. See [Checking a PoCL 7.2 CPU](#checking-a-pocl-72-cpu).
-- **Intel CPU on Windows.** On driver `2022.13.3.0.16_160000`, some larger normalized Schmitt ensembles terminated the Python process during observer initialization or feature extraction. Small runs can succeed on the same device. Use another validated device for these ensembles.
+- **PoCL 7.2 on Linux x86-64.** With `pocl-binary-distribution==7.2`, earlier adaptive kernels sometimes reported `COMPLETED` too early, undercounted events or returned incorrect means. The revised stepper passed the previously failing checks on the same CPU. A separate integer-only OpenCL test still produced incorrect loop counts for independent work items. clODE retains its advisory warning for this CPU runtime. Prefer PoCL 5.0 or another validated runtime. See [Checking a PoCL 7.2 CPU](#checking-a-pocl-72-cpu).
+- **Intel CPU on Windows.** On driver `2022.13.3.0.16_160000`, some larger normalized Schmitt ensembles terminated the Python process during observer initialization or feature extraction. This also happened with event retention disabled. The cause remains open. Small runs can succeed on the same device. Use another validated device for these ensembles.
 
 You can [select a device explicitly](init_runtime.md). clODE leaves work-group sizing to the OpenCL runtime and uses the same compiler options across drivers.
+
+Some observer declarations still contain zero-length arrays when a model has no auxiliary variables. OpenCL compilers can warn about these declarations. The Intel crash above also occurred with a model that had an auxiliary variable and no zero-length arrays.
 
 ## Verifying the installation
 
@@ -66,6 +68,6 @@ python -m pytest -q test/core_numerics/test_transient.py \
     test/core_numerics/test_features_summary.py test/core_numerics/test_trajectory.py
 ```
 
-On the affected CPU, this check exposed premature completion and incorrect means. Repeating the check with `POCL_FORCE_PARALLEL_OUTER_LOOP=0` for that command passed with fresh compilation. This is a diagnostic only. clODE does not set that variable.
+If a case fails, repeat it with `POCL_FORCE_PARALLEL_OUTER_LOOP=0` for that command and both caches still disabled. A change in results helps isolate a compiler issue. This is a diagnostic only. clODE does not set that variable.
 
 For your own model, compare representative ensemble members with individual solves. Check attained times, event counts and means even when the status is `COMPLETED`.

@@ -147,8 +147,9 @@ def test_problem_data_reset_restores_requested_dt() -> None:
     continued_dt = np.asarray(executor.get_dt(), dtype=np.float64)
     accepted_dt = np.asarray(executor.get_last_accepted_dt(), dtype=np.float64)
 
-    assert continued_dt[0] < REQUESTED_DT / 10.0
-    assert accepted_dt[0] > continued_dt[0]
+    # Finishing the window preserves the controller proposal up to dtmax.
+    assert continued_dt[0] == pytest.approx(0.1)
+    assert 0.0 < accepted_dt[0] < continued_dt[0]
     assert executor.get_status() == [clode.SolverStatus.COMPLETED]
 
     executor.set_problem_data([2.0, -1.5], [0.5, 1.25])

@@ -24,11 +24,11 @@
 #define E4 RCONST(-1.0)/RCONST(8.0)
 
 //this is ode23 in matlab
-static inline realtype do_step(
+static inline void do_step(
     const realtype tOrigin,
-    realtype *elapsed,
-    realtype *elapsedCorrection,
-    realtype *ti,
+    const realtype elapsed,
+    const realtype elapsedCorrection,
+    const realtype tEnd,
     realtype xi[],
     realtype k1[],
     const realtype pars[],
@@ -38,12 +38,6 @@ static inline realtype do_step(
     const realtype wi[]
 )
 {
-    realtype tEnd = compensatedTimeFromOriginAfterStep(
-        tOrigin,
-        *elapsed,
-        *elapsedCorrection,
-        dt
-    );
     realtype xtmp[N_VAR], k2[N_VAR], k3[N_VAR], k4[N_VAR];
 
     // On entry k1 is the slope at the current accepted state. On return it is
@@ -55,8 +49,8 @@ static inline realtype do_step(
     getRHS(
         compensatedTimeFromOriginAfterStep(
             tOrigin,
-            *elapsed,
-            *elapsedCorrection,
+            elapsed,
+            elapsedCorrection,
             dt * RCONST(0.5)
         ),
         xtmp,
@@ -72,8 +66,8 @@ static inline realtype do_step(
     getRHS(
         compensatedTimeFromOriginAfterStep(
             tOrigin,
-            *elapsed,
-            *elapsedCorrection,
+            elapsed,
+            elapsedCorrection,
             dt * RCONST(0.75)
         ),
         xtmp,
@@ -98,8 +92,4 @@ static inline realtype do_step(
         err[k] = dt * (E1 * k1[k] + E2 * k2[k] + E3 * k3[k] + E4 * k4[k]);
         k1[k] = k4[k]; //first same as last (FSAL) property
     }
-
-    compensatedTimeAdd(elapsed, elapsedCorrection, dt);
-    *ti = tEnd;
-    return dt;
 }

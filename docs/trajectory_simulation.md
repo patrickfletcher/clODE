@@ -124,6 +124,6 @@ After `trajectory()`, inspect solver diagnostics on the simulator instead of inf
 - `get_status()` reports whether the solve completed, hit `max_steps`, stopped at a terminal event, stopped because trajectory storage filled, or made no progress because the requested window collapsed in runtime precision
 - `get_step_count()` reports accepted step counts
 - `get_last_accepted_dt()` reports the width of the last accepted step
-- `get_dt()` reports the continuation step size currently stored on the device, which for adaptive steppers is the next step size the controller would try on a continued solve rather than the last accepted width
+- `get_dt()` reports the continuation step size stored on the device. For adaptive steppers this is the controller's proposal before the [next window limits the trial](continuation.md#adaptive-step-limits).
 
 This is especially useful when `TrajectorySimulator` stops early because of `max_store` or `nout`-driven storage policy rather than because the requested end time was reached.
