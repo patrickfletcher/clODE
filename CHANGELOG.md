@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 (unreleased)
+## 0.10.0
 
 clODE requires Python 3.11 or newer and ships a pure-Python wheel with OpenCL kernels. PyOpenCL builds the kernels for a single selected CPU or GPU. Building the clODE package no longer requires a C++ compiler or Bazel. The MATLAB bindings are not included.
 
@@ -19,7 +19,7 @@ clODE requires Python 3.11 or newer and ships a pure-Python wheel with OpenCL ke
 
 ### Migrating from 0.8 or 0.9
 
-Keep the exact clODE version and Python environment used for existing analyses. Test the [source installation](docs/install.md) in a separate environment before changing any pins. The [0.9.0 release](https://pypi.org/project/clode/0.9.0/) and [final C++/Bazel source tree](https://github.com/patrickfletcher/clODE/tree/dac4d033ce2495d82de7a23e1c694cf0d7886641) remain available.
+Keep the exact clODE version and Python environment used for existing analyses. Test the [0.10 installation](docs/install.md) in a separate environment before changing any pins. The [0.9.0 release](https://pypi.org/project/clode/0.9.0/) and [final C++/Bazel source tree](https://github.com/patrickfletcher/clODE/tree/dac4d033ce2495d82de7a23e1c694cf0d7886641) remain available.
 
 **Imports and setup**
 

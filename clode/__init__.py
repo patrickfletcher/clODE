@@ -96,7 +96,7 @@ from clode.simulation import (
     TrajectorySimulator,
 )
 
-__version__ = "0.10.0rc1"
+__version__ = "0.10.0"
 
 __all__ = [
     "CLDeviceType",
