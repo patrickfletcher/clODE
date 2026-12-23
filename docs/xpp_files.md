@@ -1,48 +1,49 @@
-# XPP files
+# Run an XPP model
 
-clODE's Python library can read XPP files and convert them to OpenCL source files.
+Pass a `.xpp` file as `src_file` to `Simulator`, `TrajectorySimulator`, or `FeatureSimulator`. clODE writes a `.cl` file with the same stem beside the model, replacing any existing file of that name. Use a writable directory and keep hand-written OpenCL sources under a different name.
 
-To use this functionality, you must have the Python library installed.
-Simply send your .xpp file to the functions
-clode_features or clode_trajectory. For a fully-working example, look in `test/test_xpp_converter.py`.
+For example, save this as `decay.xpp`:
 
-## Example
+```text
+init x=1
+par rate=0.5
+aux square=x^2
+x'=-rate*x
+```
 
-You can also use the clode functions `read_ode_parameters`
-and `format_opencl_rhs`.
-
-### Converting an XPP string to OpenCL
+Supply state and parameter values in the order of the `init` and `par` declarations. The Python values set the actual initial state and parameters. Specify integration settings in Python, not in XPP `@` directives.
 
 ```python
 import clode
 
-with open("van_der_pol_oscillator.xpp", "r") as f:
-    xpp_str = f.read()
-
-# Read the parameters from the XPP file
-parameters, auxiliaries, initial_values, dx, noise, statements = \
-    clode.read_ode_parameters(xpp_str)
-
-clode_cl_str = clode.format_opencl_rhs(
-    parameters, auxiliaries, initial_values, dx, noise, statements
+simulator = clode.TrajectorySimulator(
+    src_file="decay.xpp",
+    variables={"x": 1.0},
+    parameters={"rate": 0.5},
+    t_span=(0.0, 1.0),
+    dt=0.125,
 )
+trajectory = simulator.trajectory()
+print(trajectory.x["x"][-1], trajectory.aux["square"][-1])
 ```
 
-### Converting an XPP file to OpenCL
+At time 1 the two values should be close to `0.60653` and `0.36788`. When loading `.xpp` directly, clODE infers auxiliary names in declaration order. If you pass `aux` explicitly, it must match that list exactly. For this model `aux=["square"]` is valid; `aux=[]` raises `ValueError`.
+
+## Inspect or convert the model separately
 
 ```python
+from pathlib import Path
+
 import clode
 
-# The file will be named van_der_pol_oscillator.cl
-# and you can find it in the same directory as the .xpp file
-clode_cl_filename = clode.convert_xpp_file("van_der_pol_oscillator.xpp")
+definitions = clode.read_ode_parameters(Path("decay.xpp").read_text())
+parameters, auxiliaries, initial_values, dx, noise, statements = definitions
+source = clode.format_opencl_rhs(*definitions)
+filename = clode.convert_xpp_file("decay.xpp")
 ```
+
+`format_opencl_rhs` returns source text. `convert_xpp_file` writes `decay.cl` and returns its filename. If you pass that `.cl` file directly to a simulator, supply `aux=list(auxiliaries)` yourself. clODE cannot infer the names from raw OpenCL.
 
 ## Limitations
 
-The XPP converter is not perfect. It is not guaranteed to work for all XPP files.
-Formatting will not be preserved.
-
-The following features are partially supported:
-
-* exponents
+The converter handles a subset of XPP syntax, does not preserve formatting, and supports only some exponent expressions. Inspect the generated equations and check the results against a known solution before using a new model.

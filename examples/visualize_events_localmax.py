@@ -4,8 +4,6 @@ import clode
 from clode import exp
 from typing import List
 
-# clode.set_log_level(clode.LogLevel.debug)
-
 def x_inf(v: float, vx: float, sx: float) -> float:
     return 1.0 / (1.0 + exp((vx - v) / sx))
 
@@ -62,8 +60,6 @@ def lactotroph(
     aux_[0] = ica
     # aux_[1] = ik
 
-clode.set_log_level(clode.LogLevel.warn)
-
 variables = {
     "v": -60.0,
     "n": 0.1,
@@ -106,9 +102,9 @@ feature_simulator.transient()
 output = feature_simulator.features()
 
 localmax_times = output.get_event_data("localmax","time")
-localmax_evars = output.get_event_data("localmax","evar")
+localmax_evars = output.get_event_data("localmax","value")
 localmin_times = output.get_event_data("localmin","time")
-localmin_evars = output.get_event_data("localmin","evar")
+localmin_evars = output.get_event_data("localmin","value")
 
 # Get the trajectory
 trajectory_integrator = clode.TrajectorySimulator(

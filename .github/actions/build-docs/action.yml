@@ -1,0 +1,35 @@
+name: Build documentation
+description: Run the executable MkDocs examples on a PoCL CPU device.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+        cache: pip
+        cache-dependency-path: pyproject.toml
+
+    - name: Install docs and OpenCL dependencies
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends pocl-opencl-icd
+        pocl_version="$(dpkg-query --show --showformat='${Version}' pocl-opencl-icd)"
+        case "${pocl_version}" in
+          5.0-*) ;;
+          *) echo "Expected PoCL 5.0, found ${pocl_version}" >&2; exit 1 ;;
+        esac
+        python -m pip install --upgrade pip
+        python -m pip install ".[docs]"
+        python -m pip check
+
+    - name: Check the runtime and build the site
+      shell: bash
+      env:
+        POCL_LLVM_CPU_NAME: "x86-64"
+        POCL_KERNEL_CACHE: "0"
+        PYOPENCL_COMPILER_OUTPUT: "1"
+        PYTHONFAULTHANDLER: "1"
+      run: |
+        python tools/probe_opencl_runtime.py --list
+        python -m mkdocs build --strict

@@ -1,0 +1,45 @@
+#include "realtype.cl"
+
+#define ADAPTIVE_STEPSIZE_EXPLICIT
+#define LOCAL_ERROR_ORDER RCONST(1.0)
+#define ADAPTIVE_STEP_MAX_SHRINK RCONST(0.5)
+#define ADAPTIVE_STEP_MAX_GROW RCONST(5.0)
+
+static inline void do_step(
+    const realtype tOrigin,
+    const realtype elapsed,
+    const realtype elapsedCorrection,
+    const realtype tEnd,
+    realtype xi[],
+    realtype k1[],
+    const realtype pars[],
+    const realtype dt,
+    realtype aux[],
+    realtype err[],
+    const realtype wi[]
+)
+{
+    (void)tOrigin;
+    (void)elapsed;
+    (void)elapsedCorrection;
+    realtype xtmp[N_VAR], k2[N_VAR];
+
+    // On entry k1 is the slope at the current accepted state. On return it is
+    // refreshed at the accepted endpoint for the next step.
+
+    //compute k2: xtmp[k]=xi[k]+dt*k1[k];  fma(dt, k1[k], xi[k]);
+    for (int k = 0; k < N_VAR; k++)
+        xtmp[k] = xi[k] + dt*k1[k];  //Euler
+    getRHS(tEnd, xtmp, pars, k2, aux, wi); // slope at the Euler predictor
+
+    //update to new xi
+    for (int k = 0; k < N_VAR; k++)
+        xi[k] = xi[k] + dt * RCONST(0.5) * (k1[k] + k2[k]); //average the above to get new xi
+
+    //error estimate in each variable
+    for (int k = 0; k < N_VAR; k++) 
+        err[k] = dt * RCONST(0.5) * (-k1[k] + k2[k]);
+
+    // The propagated Heun state needs its own endpoint derivative.
+    getRHS(tEnd, xi, pars, k1, aux, wi);
+}

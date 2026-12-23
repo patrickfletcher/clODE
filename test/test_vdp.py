@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import clode
+from test.core_numerics.helpers import device_kwargs_for_tests
 
 
 def cuberoot(x):
@@ -61,11 +62,12 @@ def vdp_dormand_prince(
         rhs_equation=input_eq,
         variables={"x": 1.0, "y": 1.0},
         parameters={"mu": 1.0},
-        observer=clode.Observer.threshold_2,
+        observer=clode.Observer.schmitt_trigger,
         stepper=clode.Stepper.dormand_prince,
         t_span=t_span,
         max_store=20000,
         max_steps=20000,
+        **device_kwargs_for_tests(),
     )
 
     parameters = {
@@ -99,9 +101,6 @@ def test_vdp_dormand_prince_python_rhs():
     vdp_dormand_prince(end=7, input_eq=getRHS)
 
 
-# if using 'bazel test ...'
 if __name__ == "__main__":
-    # print(clode)
-    # sys.exit(pytest.main(sys.argv[1:]))
-    # clode.set_log_level(clode.LogLevel.debug)
+    # Allow direct invocation for ad hoc local runs.
     vdp_dormand_prince(end=100)

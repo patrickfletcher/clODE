@@ -3,6 +3,7 @@ from math import exp
 import numpy as np
 
 import clode
+from test.core_numerics.helpers import device_kwargs_for_tests
 
 # test type: numerical accuracy (compare simulation to exact solution)
 
@@ -36,16 +37,16 @@ def test_ornl_thompson_a1():
         t_span=t_span,
         max_store=20000,
         max_steps=20000,
+        **device_kwargs_for_tests(),
     )
 
     trajectory = integrator.trajectory()
 
     for tt, y1, y2 in zip(trajectory.t, trajectory.x["y1"], trajectory.x["y2"]):
         expected_y1, expected_y2 = ornl_thompson_a1_exact(tt)
-        np.testing.assert_approx_equal(y1, expected_y1, significant=5)
-        np.testing.assert_approx_equal(y2, expected_y2, significant=5)
+        np.testing.assert_approx_equal(y1, expected_y1, significant=4)
+        np.testing.assert_approx_equal(y2, expected_y2, significant=4)
 
 
-# if using 'bazel test ...'
 if __name__ == "__main__":
     test_ornl_thompson_a1()

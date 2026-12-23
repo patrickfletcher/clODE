@@ -6,8 +6,6 @@ from matplotlib.patches import Ellipse
 import clode
 from clode import exp
 
-# clode.set_log_level(clode.LogLevel.debug)
-
 def x_inf(v: float, vx: float, sx: float) -> float:
     return 1.0 / (1.0 + exp((vx - v) / sx))
 
@@ -85,10 +83,10 @@ auxvars = ['ica']
 
 # reuse these for both features and trajectories
 stepper = clode.Stepper.dormand_prince
-sp = clode.SolverParams(dt=0.1, dtmax=10.0, abstol=1.0e-6, reltol=1.0e-4)
+solver_kwargs = dict(dt=0.1, dtmax=10.0, abstol=1.0e-6, reltol=1.0e-4)
 t_span=(0., 2000.)
 
-observer=clode.Observer.neighbourhood_2
+observer=clode.Observer.normalized_neighborhood_return
 
 # create the integrator
 feature_simulator = clode.FeatureSimulator(
@@ -98,7 +96,7 @@ feature_simulator = clode.FeatureSimulator(
     parameters=parameters,
     aux=auxvars,
     stepper=stepper,
-    solver_parameters = sp,
+    **solver_kwargs,
     observer=observer,
     observer_max_event_timestamps=10,
 )
@@ -113,7 +111,7 @@ feature_simulator.set_observer_parameters(
 feature_simulator.transient(t_span=t_span)
 output = feature_simulator.features()
 
-event_times = output.get_event_data("nhood","time")
+event_times = output.get_event_data("event", "time")
 print(event_times)
 
 # Get the trajectory
@@ -124,7 +122,7 @@ trajectory_integrator = clode.TrajectorySimulator(
     parameters=parameters,
     aux=auxvars,
     stepper=stepper,
-    solver_parameters=sp,
+    **solver_kwargs,
     t_span=t_span,
 )
 
@@ -147,9 +145,9 @@ plt.ylabel("v")
 plt.show()
 
 # Parametric equations for unit sphere, scale each axis and translate to nhood center
-center_v = output.F["nhood center v"]
-center_n = output.F["nhood center n"]
-center_c = output.F["nhood center c"]
+center_v = output.F["v0"]
+center_n = output.F["n0"]
+center_c = output.F["c0"]
 range_v = output.F["range v"]
 range_n = output.F["range n"]
 range_c = output.F["range c"]
@@ -161,12 +159,15 @@ y = center_n + range_n * nhood_radius * np.sin(phi) * np.sin(theta)
 z = center_v + range_v * nhood_radius * np.cos(phi)
 
 # Plot trajectory with event markers in state space
-event0_idx = np.argmax(t>=event_times[0])
-event1_idx = np.argmax(t>=event_times[1])
+event0_idx = np.searchsorted(t, event_times[0], side="left")
+event1_idx = np.searchsorted(t, event_times[1], side="left")
+event_c = np.interp(event_times, t, c)
+event_n = np.interp(event_times, t, n)
+event_v = np.interp(event_times, t, v)
 
 ax = plt.subplot(1, 1, 1, projection='3d')
 ax.plot(c[event0_idx-1:event1_idx], n[event0_idx-1:event1_idx], v[event0_idx-1:event1_idx],'.-')
-ax.plot(c[event0_idx], n[event0_idx], v[event0_idx],'r>')
+ax.plot(event_c, event_n, event_v, 'r>', markersize=8)
 ax.plot(center_c, center_n, center_v, 'ko')
 ax.plot_surface(x, y, z, color='linen', alpha=0.5)
 

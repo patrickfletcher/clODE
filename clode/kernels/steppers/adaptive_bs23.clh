@@ -1,0 +1,85 @@
+#include "realtype.cl"
+
+#define ADAPTIVE_STEPSIZE_EXPLICIT
+#define FSAL_STEP_PROPERTY
+#define LOCAL_ERROR_ORDER RCONST(2.0)
+#define ADAPTIVE_STEP_MAX_SHRINK RCONST(0.5)
+#define ADAPTIVE_STEP_MAX_GROW RCONST(5.0)
+
+#define B1 RCONST(2.0)/RCONST(9.0)
+#define B2 RCONST(1.0)/RCONST(3.0)
+#define B3 RCONST(4.0)/RCONST(9.0)
+
+// Bogacki-Shampine 3(2), third-order weights minus second-order weights.
+#define E1 RCONST(-5.0)/RCONST(72.0)
+#define E2 RCONST(1.0)/RCONST(12.0)
+#define E3 RCONST(1.0)/RCONST(9.0)
+#define E4 RCONST(-1.0)/RCONST(8.0)
+
+static inline void do_step(
+    const realtype tOrigin,
+    const realtype elapsed,
+    const realtype elapsedCorrection,
+    const realtype tEnd,
+    realtype xi[],
+    realtype k1[],
+    const realtype pars[],
+    const realtype dt,
+    realtype aux[],
+    realtype err[],
+    const realtype wi[]
+)
+{
+    realtype xtmp[N_VAR], k2[N_VAR], k3[N_VAR], k4[N_VAR];
+
+    // On entry k1 is the slope at the current accepted state. On return it is
+    // refreshed at the accepted endpoint for the next step.
+
+    //compute k2: xtmp[k]=xi[k]+h2*k1[k]; xtmp[k] = fma(h2, k1[k], xi[k]);
+    for (int k = 0; k < N_VAR; k++)
+        xtmp[k]=xi[k] + dt * RCONST(0.5) * k1[k];
+    getRHS(
+        compensatedTimeFromOriginAfterStep(
+            tOrigin,
+            elapsed,
+            elapsedCorrection,
+            dt * RCONST(0.5)
+        ),
+        xtmp,
+        pars,
+        k2,
+        aux,
+        wi
+    );
+
+    //compute k3: xtmp[k]=xi[k]+h3*k2[k]; xtmp[k] = fma(h3, k2[k], xi[k]);
+    for (int k = 0; k < N_VAR; k++)
+        xtmp[k]=xi[k] + dt * RCONST(0.75) * k2[k];
+    getRHS(
+        compensatedTimeFromOriginAfterStep(
+            tOrigin,
+            elapsed,
+            elapsedCorrection,
+            dt * RCONST(0.75)
+        ),
+        xtmp,
+        pars,
+        k3,
+        aux,
+        wi
+    );
+
+    //update xi
+    for (int k = 0; k < N_VAR; k++)
+        xi[k] = xi[k] + dt * (B1 * k1[k] + B2 * k2[k] + B3 * k3[k]); //third order
+
+    //compute k4
+    getRHS(tEnd, xi, pars, k4, aux, wi);
+
+    //update error estimate
+    for (int k = 0; k < N_VAR; k++)
+    {
+        err[k] = dt * (E1 * k1[k] + E2 * k2[k] + E3 * k3[k] + E4 * k4[k]);
+        k1[k] = k4[k]; //first same as last (FSAL) property
+    }
+}

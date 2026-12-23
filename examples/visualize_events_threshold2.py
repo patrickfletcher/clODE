@@ -60,8 +60,6 @@ def lactotroph(
     aux_[0] = ica
     # aux_[1] = ik
 
-clode.set_log_level(clode.LogLevel.warn)
-
 variables = {
     "v": -60.0,
     "n": 0.1,
@@ -99,7 +97,7 @@ feature_simulator = clode.FeatureSimulator(
     dtmax=1.0,
     abstol=1.0e-6,
     reltol=1.0e-4,
-    observer=clode.Observer.threshold_2,
+    observer=clode.Observer.normalized_schmitt_trigger,
     event_var="v",
     feature_var="v",
     observer_x_up_thresh=x_up_thresh,
@@ -168,21 +166,23 @@ plt.ylabel(f"d{var}/dt")
 plt.axhline(y=0.0, color="gray", linestyle="-")
 
 # now plot v and dvdt actual thresholds
-min_v = output.F["min v"]
-max_v = output.F["max v"]
+min_v = output.get_var_min("v")
+max_v = output.get_var_max("v")
 range_v = max_v - min_v
-min_dvdt = output.F["min dv/dt"]
-max_dvdt = output.F["max dv/dt"]
+min_dvdt = output.get_var_min_slope("v")
+max_dvdt = output.get_var_max_slope("v")
 
 up_v = min_v + x_up_thresh * range_v
 down_v = min_v + x_down_thresh * range_v if x_down_thresh>0 else up_v
-up_dvdt = dx_up_thresh * max_dvdt if dx_up_thresh>0 else 0
-down_dvdt = dx_down_thresh * min_dvdt if dx_down_thresh>0 else min_dvdt
+up_dvdt = dx_up_thresh * max_dvdt if dx_up_thresh>0 else None
+down_dvdt = dx_down_thresh * min_dvdt if dx_down_thresh>0 else None
 
 plt.axvline(x=up_v, color="red", linestyle="--")
-plt.axhline(y=up_dvdt, color="orange", linestyle="--")
+if up_dvdt is not None:
+    plt.axhline(y=up_dvdt, color="orange", linestyle="--")
 
 plt.axvline(x=down_v, color="blue", linestyle="--")
-plt.axhline(y=down_dvdt, color="green", linestyle="--")
+if down_dvdt is not None:
+    plt.axhline(y=down_dvdt, color="green", linestyle="--")
 
 plt.show()

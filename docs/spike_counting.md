@@ -71,17 +71,18 @@ integrator = clode.FeatureSimulator(
     reltol=1e-5,
     event_var="v",
     feature_var="v",
-    observer=clode.Observer.threshold_2,
+    observer=clode.Observer.normalized_schmitt_trigger,
     observer_x_up_thresh=0.5,
     observer_x_down_thresh=0.05,
     observer_min_x_amp=1.0,
     observer_min_imi=0.0,
     observer_max_event_count=50,
 )
+print(f"Using {integrator.runtime_description}")
 
 # set up the ensemble of systems
-nx = 64
-ny = 64
+nx = 96
+ny = 96
 nPts = nx * ny
 gca = np.linspace(550.0, 1050.0, nx)
 kpmca = np.linspace(0.095, 0.155, ny)
@@ -97,7 +98,7 @@ integrator.features()
 
 features = integrator.get_observer_results()
 
-feature = features.get_var_max("peaks")
+feature = features.get_var_max("n maxima")
 feature = np.reshape(feature, (nx, ny))
 
 plt.pcolormesh(px, py, feature, shading='nearest', vmax=12)
@@ -117,7 +118,7 @@ plt.show()
 
 
 # Now get the trajectories
-steps_taken = features.get_var_count("step")
+steps_taken = integrator.get_step_count().reshape(-1)
 max_steps = int(np.max(steps_taken))
 
 integrator_traj = clode.TrajectorySimulator(
@@ -133,6 +134,8 @@ integrator_traj = clode.TrajectorySimulator(
     reltol = 1e-5,
     max_steps = max_steps,
     max_store = max_steps,
+    platform_id=integrator.platform_id,
+    device_id=integrator.device_id,
 )
 
 traj_parameters = {"gca":points[:, 0], "kpmca": points[:, 1]}

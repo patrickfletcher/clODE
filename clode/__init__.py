@@ -1,16 +1,25 @@
-# This is the package public interface (expose objects for "from clode import X")
-# - keep only main simulation items here?
-# - keep CL-related things in runtime?
-from clode.cpp.clode_cpp_wrapper import ObserverParams, ProblemInfo, SolverParams
-from clode.features import FeatureSimulator, Observer, ObserverOutput
-from clode.function_converter import (
+from clode.observers import (
+    EventDirection,
+    LocalMaximumConfig,
+    NeighborhoodReturnConfig,
+    Observer,
+    ObserverParams,
+    SchmittTriggerConfig,
+    SummaryObserverSelection,
+    ThresholdCrossingConfig,
+)
+from clode.problem import (
+    InitialValueProblem,
     OpenCLConverter,
     OpenCLRhsEquation,
     convert_str_to_opencl,
+    convert_xpp_file,
+    format_opencl_rhs,
+    read_ode_parameters,
 )
 
 # Import everything from opencl_builtins
-from clode.opencl_builtins import (
+from clode.problem.builtins import (
     acos,
     acosh,
     acospi,
@@ -68,21 +77,26 @@ from clode.opencl_builtins import (
 from clode.runtime import (
     CLDeviceType,
     CLVendor,
+    configure_logging,
     DeviceInfo,
-    LogLevel,
     PlatformInfo,
-    get_log_level,
+    get_logger,
     initialize_runtime,
     print_opencl,
     query_opencl,
-    set_log_level,
-    set_log_pattern,
 )
-from clode.solver import Simulator, Stepper
-from clode.trajectory import TrajectoryOutput, TrajectorySimulator
-from clode.xpp_parser import convert_xpp_file, format_opencl_rhs, read_ode_parameters
+from clode.simulation import (
+    FeatureSimulator,
+    ObserverOutput,
+    Simulator,
+    SolverParams,
+    SolverStatus,
+    Stepper,
+    TrajectoryOutput,
+    TrajectorySimulator,
+)
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 __all__ = [
     "CLDeviceType",
@@ -92,17 +106,22 @@ __all__ = [
     "initialize_runtime",
     "print_opencl",
     "query_opencl",
-    "LogLevel",
-    "get_log_level",
-    "set_log_level",
-    "set_log_pattern",
-    "ProblemInfo",
+    "configure_logging",
+    "get_logger",
+    "InitialValueProblem",
     "SolverParams",
+    "SolverStatus",
     "Stepper",
     "Simulator",
     "FeatureSimulator",
+    "EventDirection",
+    "LocalMaximumConfig",
+    "NeighborhoodReturnConfig",
     "Observer",
     "ObserverParams",
+    "SchmittTriggerConfig",
+    "SummaryObserverSelection",
+    "ThresholdCrossingConfig",
     "ObserverOutput",
     "TrajectorySimulator",
     "TrajectoryOutput",

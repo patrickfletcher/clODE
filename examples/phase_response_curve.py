@@ -4,8 +4,6 @@ import clode
 from clode import exp, heaviside
 from typing import List
 
-# clode.set_log_level(clode.LogLevel.debug)
-
 # 1. first pass to get the period of each oscillator
 # 2. set perturbation times as linspace(0, T0), i.e. phase in [0,1]
 # 3. second pass with perturbations, record k event times
@@ -53,7 +51,7 @@ feature_simulator = clode.FeatureSimulator(
     stepper=clode.Stepper.rk4,
     t_span=(0.0, tend),
     dt=0.01,
-    observer=clode.Observer.neighbourhood_2,
+    observer=clode.Observer.normalized_neighborhood_return,
     observer_max_event_count = 4,
     observer_max_event_timestamps = 4,
     feature_var="v",
@@ -78,7 +76,7 @@ feature_simulator.set_ensemble(parameters = {"t_on": on_times, "strength": stren
 
 output = feature_simulator.features(t_span=(0.0, 5*period))
 
-event_times = output.get_event_data("nhood","time")
+event_times = output.get_event_data("event", "time")
 
 periods_perturb = np.diff(event_times, axis=1)
 stim_phase = (on_times - period)/period 

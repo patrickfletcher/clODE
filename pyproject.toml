@@ -5,8 +5,14 @@ dynamic = ["version"]
 authors = [
     {name="Patrick Fletcher", email="patrick.allen.fletcher@gmail.com"},
 ]
-requires-python = ">=3.8"
-readme = "docs/README.md"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "MIT"
+license-files = ["docs/LICENSE.md"]
+dependencies = [
+    "numpy>=2.0.2",
+    "pyopencl>=2025.2",
+]
 
 maintainers = [
     {name="Patrick Fletcher", email="patrick.allen.fletcher@gmail.com"},
@@ -16,36 +22,90 @@ maintainers = [
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS :: MacOS X",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX",
     "Environment :: GPU",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "Programming Language :: C++",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Mathematics",
     "Topic :: Scientific/Engineering :: Physics",
     "Topic :: Software Development :: Libraries",
 ]
 
-
-[tool.setuptools.dynamic]
-version = {attr = "clode.__version__"}
-
-
-[build-system]
-requires = [
-    "setuptools>=65.5.1",
-    "wheel",
-    "setuptools_scm"
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0.0",
+    "scipy>=1.14.0",
+]
+docs = [
+    "matplotlib>=3.8.0",
+    "mkdocs>=1.6.0",
+    "mkdocs-autorefs>=1.0.0",
+    "mkdocstrings>=0.30.0",
+    "mkdocstrings-python>=1.10.0",
+    "pygments>=2.0.0",
+    "pymdown-extensions>=10.0.0",
+]
+dev = [
+    "build>=1.2.0",
+    "matplotlib>=3.8.0",
+    "mkdocs>=1.6.0",
+    "mkdocs-autorefs>=1.0.0",
+    "mkdocstrings>=0.30.0",
+    "mkdocstrings-python>=1.10.0",
+    "pygments>=2.0.0",
+    "pymdown-extensions>=10.0.0",
+    "pytest>=8.0.0",
+    "scipy>=1.14.0",
+    "twine>=5.0.0",
 ]
 
 [project.urls]
 Documentation = "https://patrickfletcher.github.io/clODE/"
+Issues = "https://github.com/patrickfletcher/clODE/issues"
 Repository = "https://github.com/patrickfletcher/clODE"
+
+[tool.setuptools.dynamic]
+version = {attr = "clode.__version__"}
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["clode", "clode.*"]
+
+[tool.setuptools.package-data]
+clode = [
+    "py.typed",
+    "kernels/*.cl",
+    "kernels/observers/*.clh",
+    "kernels/steppers/*.clh",
+]
+
+[build-system]
+requires = [
+    "setuptools>=75.0.0",
+    "wheel",
+]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["test"]
+addopts = "-ra"
+markers = [
+    "smoke: driver-independent packaging and frontend smoke checks",
+    "frontend: frontend-facing conversion or API-surface tests",
+    "runtime_api: public runtime and simulator contract tests",
+    "numerics: numerical regression tests against exact solutions or fixed expectations",
+    "core_numerics: authoritative kernel-level numerical regression tests",
+    "kernel_components: synthetic OpenCL kernels and observer contracts",
+    "opencl_internal: focused tests for internal OpenCL support layers",
+    "release_gate: tests that should pass before publishing a release",
+    "requires_opencl: tests that require an OpenCL runtime on the host",
+    "slow: reserved marker for slower tests",
+]
