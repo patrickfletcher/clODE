@@ -4,7 +4,7 @@ Purpose: the single active implementation target.
 Read when: you need the current highest-priority PR scope, rationale, or acceptance criteria.
 Update when: the active target changes, the scope narrows or broadens, or the acceptance criteria change.
 
-**Maintenance first:** land the reviewed PyOpenCL package on `main` with verified installation, migration guidance and executable docs. Keep the feature work below separate from that merge and the context retrofit.
+**Maintenance first:** finish the [0.10.0 release](../CONTRIBUTING.md#preparing-a-release) from the reviewed PyOpenCL baseline. Keep the feature work below separate from release preparation and the context retrofit.
 
 ## Title
 

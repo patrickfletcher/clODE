@@ -102,6 +102,16 @@ For bug reports and reproduction notes, include at least:
 - OpenCL platform, device, and driver/runtime details
 - minimal script or model needed to reproduce the issue
 
+## Preparing a release
+
+Use a clean checkout on `release/X.Y.Z`. Set `clode.__version__` to the candidate version (for example, `X.Y.Zrc1`). Check that the README, installation guide and changelog match the intended release. Use a new version for each upload to an index.
+
+1. Run the [Release workflow](.github/workflows/python_package_release.yml) on the branch. Leaving `testpypi_version` empty builds and tests without uploading to either index. The workflow checks both archives and runs the OpenCL tests against the installed wheel.
+2. For a TestPyPI rehearsal, enter the exact candidate version. The `testpypi` job uses the repository's `PYPI_TEST_TOKEN` when configured. For Trusted Publishing, register this workflow and its `testpypi` environment on TestPyPI and leave that secret unset. In a fresh environment, install the dependencies from PyPI and install only the candidate from TestPyPI with `--no-deps`. Compare the file hashes to the workflow and run `python -I tools/check_readme.py` on an OpenCL device.
+3. Set the final version, update the installation text, and get the release PR reviewed. Verify CI and the Pages deployment on merged main. Check the [production Trusted Publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) for this repository, workflow `python_package_release.yml` and environment `pypi` before tagging.
+
+**A new final version tag such as `vX.Y.Z` initiates production publication.** Only push it after approval, on the tested main commit. The workflow checks main ancestry and version agreement, reruns the installed-wheel tests, and uploads the checked artifacts. Verify a fresh PyPI installation and the matching GitHub release afterward.
+
 ## Scope notes
 
 Citation metadata and the paper are still in progress. Do not add provisional citation text or release-facing scholarly claims unless the supporting paper and metadata are ready at the same time.

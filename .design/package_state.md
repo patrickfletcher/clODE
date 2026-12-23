@@ -6,7 +6,7 @@ Update when: canonical module homes, public compatibility surfaces, packaging ru
 
 ## Snapshot
 
-- clODE is a pure-Python, PyOpenCL-only package, and runtime-critical OpenCL sources ship from `clode/kernels/` as package data.
+- clODE requires Python 3.11 or newer. Its pure-Python wheel includes OpenCL sources from `clode/kernels/`. The [release procedure](../CONTRIBUTING.md#preparing-a-release) covers installed-wheel checks, TestPyPI and production publication.
 - The public API is centered on `Simulator`, `TrajectorySimulator`, and `FeatureSimulator`, but those simulator classes should be treated as orchestration objects rather than the semantic owners of ensembles or solver state.
 - Canonical public semantic homes are `clode.problem`, `clode.observers`, `clode.simulation`, and `clode.runtime`; `clode._opencl` is the canonical internal execution layer.
 - Flat root modules such as `clode.solver`, `clode.features`, `clode.trajectory`, `clode.types`, `clode.function_converter`, `clode.xpp_parser`, and `clode.opencl_builtins` remain compatibility barrels rather than the default home for new implementation work.
