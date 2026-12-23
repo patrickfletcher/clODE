@@ -1,0 +1,43 @@
+name: Test the installed wheel
+description: Run the OpenCL release suite against a built wheel on Ubuntu 24.04.
+runs:
+  using: composite
+  steps:
+    - name: Install PoCL 5.0
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends pocl-opencl-icd
+        pocl_version="$(dpkg-query --show --showformat='${Version}' pocl-opencl-icd)"
+        case "${pocl_version}" in
+          5.0-*) ;;
+          *) echo "Expected PoCL 5.0, found ${pocl_version}" >&2; exit 1 ;;
+        esac
+
+    - name: Install the wheel and test dependencies
+      shell: bash
+      run: |
+        wheels=(dist/*.whl)
+        [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]]
+        python -m pip install "${wheels[0]}[test]"
+        python -m pip check
+
+    - name: Probe the device and run the examples and release suite
+      shell: bash
+      env:
+        CLODE_TEST_PLATFORM_ID: "0"
+        CLODE_TEST_DEVICE_ID: "0"
+        POCL_LLVM_CPU_NAME: "x86-64"
+        POCL_KERNEL_CACHE: "0"
+        PYOPENCL_COMPILER_OUTPUT: "1"
+        PYTHONFAULTHANDLER: "1"
+      run: |
+        # Both pytest and the runtime probe add the project root to sys.path.
+        # Stage only the fixtures and test tools so the wheel supplies clode.
+        suite="$(mktemp -d)"
+        cp -R test tools pyproject.toml README.md CHANGELOG.md "$suite/"
+        cd "$suite"
+        python -c 'import clode; print(clode.__file__)'
+        python tools/probe_opencl_runtime.py
+        python -I tools/check_readme.py
+        python tools/run_test_bundle.py release
