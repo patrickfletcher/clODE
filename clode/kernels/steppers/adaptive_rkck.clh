@@ -1,8 +1,7 @@
 #include "realtype.cl"
 
-//Runge-Kutta Cash-Karp
+// Cash-Karp 5(4), doi:10.1145/79505.79507
 #define ADAPTIVE_STEPSIZE_EXPLICIT
-#define FSAL_STEP_PROPERTY
 #define LOCAL_ERROR_ORDER RCONST(4.0)
 #define ADAPTIVE_STEP_MAX_SHRINK RCONST(0.1)
 #define ADAPTIVE_STEP_MAX_GROW RCONST(5.0)
@@ -10,7 +9,6 @@
 #define A2 RCONST(1.0)/RCONST(5.0)
 #define A3 RCONST(3.0)/RCONST(10.0)
 #define A4 RCONST(3.0)/RCONST(5.0)
-#define A5 RCONST(1.0)
 #define A6 RCONST(7.0)/RCONST(8.0)
 
 #define B21 RCONST(1.0)/RCONST(5.0)
@@ -38,21 +36,12 @@
 #define C4 RCONST(125.0)/RCONST(594.0)
 #define C6 RCONST(512.0)/RCONST(1771.0)
 
-/*
-#define _C1 RCONST(2825.0)/RCONST(27648.0)
-#define _C3 RCONST(18575.0)/RCONST(48384.0)
-#define _C4 RCONST(13525.0)/RCONST(55296.0)
-#define _C5 RCONST(277.0)/RCONST(14336.0)
-#define _C6 RCONST(1.0)/RCONST(4.0)
-*/
-
-//Use E1=B1-_C1 directly in error estimate  TODO:
-#define E1 RCONST(71.0)/RCONST(57600.0)
-#define E3 RCONST(-71.0)/RCONST(16695.0)
-#define E4 RCONST(71.0)/RCONST(1920.0)
+// Fifth-order weights minus the embedded fourth-order weights.
+#define E1 RCONST(-277.0)/RCONST(64512.0)
+#define E3 RCONST(6925.0)/RCONST(370944.0)
+#define E4 RCONST(-6925.0)/RCONST(202752.0)
 #define E5 RCONST(-277.0)/RCONST(14336.0)
-#define E6 RCONST(22.0)/RCONST(525.0)
-#define E7 RCONST(-1.0)/RCONST(40.0)
+#define E6 RCONST(277.0)/RCONST(7084.0)
 
 static inline void do_step(
     const realtype tOrigin,
@@ -68,8 +57,7 @@ static inline void do_step(
     const realtype wi[]
 )
 {
-    realtype xtmp[N_VAR], k2[N_VAR], k3[N_VAR], k4[N_VAR], k5[N_VAR], k6[N_VAR], k7[N_VAR];
-    //matlab: k <-> f, x <-> y, 
+    realtype xtmp[N_VAR], k2[N_VAR], k3[N_VAR], k4[N_VAR], k5[N_VAR], k6[N_VAR];
 
     // On entry k1 is the slope at the current accepted state. On return it is
     // refreshed at the accepted endpoint for the next step.
@@ -125,42 +113,34 @@ static inline void do_step(
         wi
     );
 
-    //compute k5
+    // The fifth stage is at the end of the interval.
     for (int k = 0; k < N_VAR; k++)
         xtmp[k] = xi[k] + dt * (B51 * k1[k] + B52 * k2[k] + B53 * k3[k] + B54 * k4[k]);
+    getRHS(tEnd, xtmp, pars, k5, aux, wi);
+
+    // The sixth stage returns to 7/8 of the interval.
+    for (int k = 0; k < N_VAR; k++)
+        xtmp[k] = xi[k] + dt * (B61 * k1[k] + B62 * k2[k] + B63 * k3[k] + B64 * k4[k] + B65 * k5[k]);
     getRHS(
         compensatedTimeFromOriginAfterStep(
             tOrigin,
             elapsed,
             elapsedCorrection,
-            A5 * dt
+            A6 * dt
         ),
         xtmp,
         pars,
-        k5,
+        k6,
         aux,
         wi
     );
 
-    //compute k6
-    for (int k = 0; k < N_VAR; k++)
-        xtmp[k] = xi[k] + dt * (B61 * k1[k] + B62 * k2[k] + B63 * k3[k] + B64 * k4[k] + B65 * k5[k]);
-    getRHS(tEnd, xtmp, pars, k6, aux, wi);
-
-    //update xi
-    for (int k = 0; k < N_VAR; k++)
-        xi[k] = xi[k] + dt * (C1 * k1[k] + C3 * k3[k] + C4 * k4[k] + C6 * k6[k]); //fifth order
-
-    //compute k7
-    getRHS(tEnd, xi, pars, k7, aux, wi);
-
-    //update error estimate
     for (int k = 0; k < N_VAR; k++)
     {
-        //~ xtmp[k]=xi[k]+dt*(_C1*k1[k] +_C3*k3[k] +_C4*k4[k] +_C5*k5[k] +_C6*k6[k] +_C7*k7[k]); //fourth order
-        //~ err[k]=xi[k]-xtmp[k];
-        err[k] = dt * (E1 * k1[k] + E3 * k3[k] + E4 * k4[k] + E5 * k5[k] + E6 * k6[k] + E7 * k7[k]); //fourth order
-        k1[k] = k7[k];                                                                                 //first same as last (FSAL) property
+        xi[k] += dt * (C1 * k1[k] + C3 * k3[k] + C4 * k4[k] + C6 * k6[k]);
+        err[k] = dt * (E1 * k1[k] + E3 * k3[k] + E4 * k4[k] + E5 * k5[k] + E6 * k6[k]);
     }
 
+    // Cash-Karp needs a separate derivative at the propagated state.
+    getRHS(tEnd, xi, pars, k1, aux, wi);
 }

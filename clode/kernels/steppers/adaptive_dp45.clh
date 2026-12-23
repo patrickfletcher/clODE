@@ -1,6 +1,5 @@
 #include "realtype.cl"
 
-//this is ode45 in matlab
 #define ADAPTIVE_STEPSIZE_EXPLICIT
 #define FSAL_STEP_PROPERTY
 #define LOCAL_ERROR_ORDER RCONST(4.0)
@@ -38,16 +37,7 @@
 #define C5 RCONST(-2187.0)/RCONST(6784.0)
 #define C6 RCONST(11.0)/RCONST(84.0)
 
-/*
-#define _C1 RCONST(5179.0)/RCONST(57600.0)
-#define _C3 RCONST(7571.0)/RCONST(16695.0)
-#define _C4 RCONST(393.0)/RCONST(640.0)
-#define _C5 RCONST(-92097.0)/RCONST(339200.0)
-#define _C6 RCONST(187.0)/RCONST(2100.0)
-#define _C7 RCONST(1.0)/RCONST(40.0)
-*/
-
-//Use E1=B1-_C1 directly in error estimate
+// Dormand-Prince 5(4), fifth-order weights minus fourth-order weights.
 #define E1 RCONST(71.0)/RCONST(57600.0)
 #define E3 RCONST(-71.0)/RCONST(16695.0)
 #define E4 RCONST(71.0)/RCONST(1920.0)
@@ -158,8 +148,6 @@ static inline void do_step(
     //update error estimate
     for (int k = 0; k < N_VAR; k++)
     {
-        //~ xtmp[k]=xi[k]+dt*(_C1*k1[k] +_C3*k3[k] +_C4*k4[k] +_C5*k5[k] +_C6*k6[k] +_C7*k7[k]); //fourth order
-        //~ err[k]=xi[k]-xtmp[k];
         err[k] = dt * (E1 * k1[k] + E3 * k3[k] + E4 * k4[k] + E5 * k5[k] + E6 * k6[k] + E7 * k7[k]); //fourth order
         k1[k] = k7[k];                                                                                 //first same as last (FSAL) property
     }

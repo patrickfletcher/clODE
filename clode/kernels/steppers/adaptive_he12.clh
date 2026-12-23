@@ -1,7 +1,6 @@
 #include "realtype.cl"
 
 #define ADAPTIVE_STEPSIZE_EXPLICIT
-#define FSAL_STEP_PROPERTY
 #define LOCAL_ERROR_ORDER RCONST(1.0)
 #define ADAPTIVE_STEP_MAX_SHRINK RCONST(0.5)
 #define ADAPTIVE_STEP_MAX_GROW RCONST(5.0)
@@ -31,7 +30,7 @@ static inline void do_step(
     //compute k2: xtmp[k]=xi[k]+dt*k1[k];  fma(dt, k1[k], xi[k]);
     for (int k = 0; k < N_VAR; k++)
         xtmp[k] = xi[k] + dt*k1[k];  //Euler
-    getRHS(tEnd, xtmp, pars, k2, aux, wi); //slope at the accepted endpoint
+    getRHS(tEnd, xtmp, pars, k2, aux, wi); // slope at the Euler predictor
 
     //update to new xi
     for (int k = 0; k < N_VAR; k++)
@@ -41,11 +40,6 @@ static inline void do_step(
     for (int k = 0; k < N_VAR; k++) 
         err[k] = dt * RCONST(0.5) * (-k1[k] + k2[k]);
 
-        //err[k] = xi[k] - xtmp[k];
-        // xi[k] = xtmp[k]; //use euler?
-        // xi[k] += err[k]; //Richardson?
-
-    getRHS(tEnd, xi, pars, k2, aux, wi); //redo k2 at actual new point - alt, don't do FSAL.
-    for (int k = 0; k < N_VAR; k++) 
-        k1[k] = k2[k];
+    // The propagated Heun state needs its own endpoint derivative.
+    getRHS(tEnd, xi, pars, k1, aux, wi);
 }

@@ -138,6 +138,14 @@ That unified compensated bookkeeping materially improves endpoint and elapsed-ti
 
 ## Checking adaptive results
 
+clODE advances with the higher-order solution in the [Bogacki–Shampine 3(2)](https://doi.org/10.1016/0893-9659%2889%2990079-7) and [Dormand–Prince 5(4)](https://doi.org/10.1016/0771-050X%2880%2990013-3) pairs. The difference from the lower-order solution estimates the local error. Each component must satisfy
+
+$$
+|e_i| \le \max\bigl(\mathrm{abstol},\ \mathrm{reltol}\max(|x_i|,|x_i^{\mathrm{trial}}|)\bigr).
+$$
+
+The controller uses the largest ratio of error to this bound. For a positive ratio $r$, its unconstrained step multiplier is $0.8\,r^{-1/(p+1)}$, with $p=2$ for BS23 and $p=4$ for Dormand–Prince. Growth is capped at five, including when the estimate is zero. A successful retry does not increase the next proposal. [Step limits](continuation.md#adaptive-step-limits) still apply. Other implementations of the same pair can use different error scales and step controllers.
+
 `COMPLETED` reports that the solver integrated the requested duration. The local error estimate can still underestimate the error in a step. Repeat representative solves with smaller `dt` and `dtmax`, and compare the states and event times you use.
 
 For example, take $x'=-a x$ and a trial of width $h$. For BS23 the difference between the two estimates is $x (ah)^3 (1-ah)/48$. At $ah=1$ this vanishes in exact arithmetic. Both estimates give $x/3$, about 9.4% below the exact value $x/e$ for positive $x$. Tightening tolerances alone can miss this case even in double precision.

@@ -10,20 +10,12 @@
 #define B2 RCONST(1.0)/RCONST(3.0)
 #define B3 RCONST(4.0)/RCONST(9.0)
 
-/*
-#define _C1 RCONST(7.0)/RCONST(24.0)
-#define _B2 RCONST(1.0)/RCONST(4.0)
-#define _C3 RCONST(1.0)/RCONST(3.0)
-#define _C4 RCONST(1.0)/RCONST(8.0)
-*/
-
-// E1=B1-_C1 directly in error estimate dt*(E dot k) = xnew_B - xnewB
+// Bogacki-Shampine 3(2), third-order weights minus second-order weights.
 #define E1 RCONST(-5.0)/RCONST(72.0)
 #define E2 RCONST(1.0)/RCONST(12.0)
 #define E3 RCONST(1.0)/RCONST(9.0)
 #define E4 RCONST(-1.0)/RCONST(8.0)
 
-//this is ode23 in matlab
 static inline void do_step(
     const realtype tOrigin,
     const realtype elapsed,
@@ -87,8 +79,6 @@ static inline void do_step(
     //update error estimate
     for (int k = 0; k < N_VAR; k++)
     {
-        //~ xtmp[k] = xi[k] + dt*(_C1*k1[k] +_B2*k2[k] +_C3*k3[k] +_C4*k4[k]); //second order
-        //~ err[k]=xi[k]-xtmp[k] =  dt*( (B1-_C1)*k1[k] + (B2-_B2)*k2[k] + (B3-_C3)*k3[k] + (B4-_C4)*k4[k]);
         err[k] = dt * (E1 * k1[k] + E2 * k2[k] + E3 * k3[k] + E4 * k4[k]);
         k1[k] = k4[k]; //first same as last (FSAL) property
     }

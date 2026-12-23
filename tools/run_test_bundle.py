@@ -27,6 +27,7 @@ PRIMARY_BUNDLES: dict[str, tuple[str, ...]] = {
     ),
     "numerics": (
         "test/core_numerics",
+        "test/kernel_components/test_stepper_tableaux.py",
         "test/kernel_components/test_trajectory_storage.py",
         # Exact event ordering needs controlled step endpoints, including
         # ties. Keep just these two kernel fixtures in the release gate.

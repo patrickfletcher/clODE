@@ -3,8 +3,8 @@
 #include "realtype.cl"
 
 #define SAFETY_FACTOR RCONST(0.8)
-// #define EXPON RCONST(1.0)/LOCAL_ERROR_ORDER  //controls error per step -> local error only; err~tol
-#define EXPON RCONST(1.0)/(LOCAL_ERROR_ORDER+RCONST(1.0))  //controls error per unit step (err/dt~tol) -> global error proportional to tol (tolerance proportional) 
+// For an embedded method of order p the local difference scales as h^(p+1).
+#define EXPON (RCONST(1.0) / (LOCAL_ERROR_ORDER + RCONST(1.0)))
 
 // Wrapper to handle step-size adaptation. wi should be zeros. The wrapper
 // returns a status flag and reports the accepted step width separately from the
@@ -105,7 +105,6 @@ static inline int stepper(
                 return SOLVE_STATUS_STEPPER_FAILED;
             }
 
-            //matches matlab (double precision):
             if (noFailedSteps)
             { //first failure: shrink proportional to error
                 noFailedSteps = false;
@@ -129,7 +128,7 @@ static inline int stepper(
 
     //no failure this step => attempt to increase dt for next timestep
     if (noFailedSteps)
-        proposedDt *= fmin(ADAPTIVE_STEP_MAX_GROW,  SAFETY_FACTOR*pow(settings->reltol / normErr, EXPON)); //matches matlab (double precision)
+        proposedDt *= fmin(ADAPTIVE_STEP_MAX_GROW, SAFETY_FACTOR * pow(settings->reltol / normErr, EXPON));
 
     // Carry the controller proposal across solves. The next trial will
     // apply the time limit for its own window.
