@@ -1,7 +1,8 @@
-"""Adaptive step bounds, accepted widths and solver state across windows."""
+"""Adaptive trial acceptance, step bounds and solver state across windows."""
 
 from __future__ import annotations
 
+from math import sqrt
 from typing import List
 
 import numpy as np
@@ -135,3 +136,71 @@ def test_rejected_trial_can_retry_within_window(stepper: clode.Stepper) -> None:
     np.testing.assert_allclose(
         sim.get_final_state()[0], stable_linear_state(1.0), atol=3e-6, rtol=0.0,
     )
+
+
+@pytest.mark.parametrize("single_precision", [True, False])
+def test_nonfinite_trials_retry_or_stop_at_last_accepted_state(
+    stepper: clode.Stepper, single_precision: bool
+) -> None:
+    # All inputs and initial slopes are finite. The second member overflows
+    # on the first trial. Use a rate of 17 so halving the step cannot
+    # hit the BS23 estimator's zero at rate * dt = 1. The third member
+    # overflows even at the minimum step.
+    large = float(np.finfo(np.float32 if single_precision else np.float64).max) / 384
+    sim = make_trajectory_simulator(
+        "stable_linear", stepper=stepper, t_span=(1.0, 2.0), dt=1.0,
+        reltol=1e-5, abstol=1e-7, max_store=1025, max_steps=1024,
+        single_precision=single_precision,
+    )
+    sim.set_ensemble(
+        variables={"x": [2.0, large, 2.0]},
+        parameters={"a": [0.05, 17.0, large], "b": [0.05] * 3},
+    )
+    traces = sim.trajectory(update_x0=False)
+    np.testing.assert_array_equal(
+        sim.get_status(),
+        [
+            clode.SolverStatus.COMPLETED,
+            clode.SolverStatus.COMPLETED,
+            clode.SolverStatus.STEPPER_FAILED,
+        ],
+    )
+    np.testing.assert_array_equal(sim.get_final_time(), [2.0, 2.0, 1.0])
+    assert sim.get_step_count()[1] > 1
+    assert sim.get_step_count()[2] == sim.get_last_accepted_dt()[2] == 0
+    np.testing.assert_array_equal(traces[2].t, [1.0])
+    np.testing.assert_array_equal(sim.get_final_state()[2], [2.0, -1.5])
+    for index, (x0, rate) in enumerate([(2.0, 0.05), (large, 17.0)]):
+        assert np.isfinite(traces[index].x["x"]).all()
+        assert np.isfinite(traces[index].dx["x"]).all()
+        np.testing.assert_allclose(
+            sim.get_final_state()[index], stable_linear_state(1.0, x0=x0, a=rate, b=0.05),
+            rtol=5e-4, atol=0.0,
+        )
+
+
+def limited_rhs(
+    t: float, x: List[float], p: List[float], dx: List[float],
+    aux: List[float], w: List[float],
+) -> None:
+    dx[0] = sqrt(p[0] - t)
+
+
+def test_nonfinite_slope_preserves_previous_sample(stepper: clode.Stepper) -> None:
+    # The second endpoint lies outside the RHS domain. At this origin
+    # dtmax is below the usual step floor, so no smaller retry is possible.
+    origin = 2.0**19
+    sim = clode.TrajectorySimulator(
+        rhs_equation=limited_rhs, variables={"x": 1.0},
+        parameters={"limit": origin + 0.4375}, stepper=stepper,
+        dt=0.25, dtmax=0.25, t_span=(origin, origin + 0.5), abstol=0.01,
+        max_store=3, single_precision=True, **device_kwargs_for_tests(),
+    )
+    trace = sim.trajectory(update_x0=False)
+    assert sim.get_status().item() == clode.SolverStatus.STEPPER_FAILED
+    assert sim.get_step_count().item() == 1
+    assert sim.get_last_accepted_dt().item() == 0.25
+    np.testing.assert_array_equal(trace.t, [origin, origin + 0.25])
+    assert sim.get_final_time().item() == trace.t[-1]
+    assert sim.get_final_state().item() == trace.x["x"][-1]
+    assert np.isfinite(trace.dx["x"]).all()

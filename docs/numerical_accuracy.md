@@ -134,6 +134,14 @@ When an [adaptive trial](continuation.md#adaptive-step-limits) uses the entire r
 
 That unified compensated bookkeeping materially improves endpoint and elapsed-time stability, but it still does not change the underlying float32 spacing of absolute timestamps.
 
+**Check status even when the final time looks right.** The device subtracts the two window endpoints in the selected precision to obtain the requested duration. In float32, the window `(1.0, 1.1)` spans about 0.100000024. A step of `0.1` advances about 0.100000001. The absolute time rounds to the displayed end, yet the remaining duration is too small to advance it again. An adaptive solve with `dt=dtmax=0.1` can report `NO_PROGRESS` here. For an autonomous model, moving the origin to zero can help. Check the accepted steps before continuing.
+
+## Checking adaptive results
+
+`COMPLETED` reports that the solver integrated the requested duration. The local error estimate can still underestimate the error in a step. Repeat representative solves with smaller `dt` and `dtmax`, and compare the states and event times you use.
+
+For example, take $x'=-a x$ and a trial of width $h$. For BS23 the difference between the two estimates is $x (ah)^3 (1-ah)/48$. At $ah=1$ this vanishes in exact arithmetic. Both estimates give $x/3$, about 9.4% below the exact value $x/e$ for positive $x$. Tightening tolerances alone can miss this case even in double precision.
+
 ## How To Run The Demonstration
 
 Run the example from a source checkout:

@@ -85,11 +85,16 @@ static inline int stepper(
             wi
         );
 
-        //Error estimation - elementwise
+        // fmax in norm_inf can discard a NaN. Force a rejected trial for
+        // invalid states, endpoint slopes or errors, even in one component.
         for (int j = 0; j < N_VAR; j++)
-            err[j] /= fmax( fmax( fabs(xi[j]), fabs(trialXi[j]) ) , threshold);
-        
-        normErr = norm_inf(err, N_VAR); //largest relative error among variables (most conservative)
+        {
+            if (!isfinite(trialXi[j]) || !isfinite(trialK1[j]) || !isfinite(err[j]))
+                err[j] = INFINITY;
+            else if (err[j] != ZERO)
+                err[j] /= fmax(fmax(fabs(xi[j]), fabs(trialXi[j])), threshold);
+        }
+        normErr = norm_inf(err, N_VAR);
 
         //shrink dt if too much error
         if (normErr > settings->reltol)

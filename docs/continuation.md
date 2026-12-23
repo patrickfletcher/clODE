@@ -28,6 +28,8 @@ BS23 and Dormand–Prince limit each trial to the remaining duration of the curr
 
 The controller normally uses a minimum step of 16 spacings between representable times in the forward direction. This applies on either side of zero. A smaller `dtmax` or final interval takes precedence. If a trial at or below that minimum fails the error check, the member reports `STEPPER_FAILED`. If the step cannot advance the absolute time in the selected precision, it reports `NO_PROGRESS`. Neither case accepts the trial state.
 
+BS23 and Dormand–Prince also reject a trial if any candidate state component, endpoint derivative or error estimate is infinite or `NaN`. They retry with a smaller step when possible. If the solve stops, the final state, step count and last accepted width exclude rejected trials. This check does not cover auxiliary values or fixed-step methods. Check the quantities you use for finiteness and [verify accuracy by refining the step](numerical_accuracy.md#checking-adaptive-results).
+
 ## The explicit controls
 
 - `set_tspan((start, end))` resets both the nominal requested window and the hidden solver timebase to `start`

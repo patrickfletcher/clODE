@@ -121,7 +121,7 @@ For a complete runnable example and detailed continuation semantics, see [contin
 
 After `trajectory()`, inspect solver diagnostics on the simulator instead of inferring them from the returned samples:
 
-- `get_status()` reports whether the solve completed, hit `max_steps`, stopped at a terminal event, stopped because trajectory storage filled, or made no progress because the requested window collapsed in runtime precision
+- `get_status()` reports completion, the step limit, exhausted trajectory storage, a time step or window too small to advance time (`NO_PROGRESS`), or an [adaptive trial that failed at the minimum step](continuation.md#adaptive-step-limits) (`STEPPER_FAILED`).
 - `get_step_count()` reports accepted step counts
 - `get_last_accepted_dt()` reports the width of the last accepted step
 - `get_dt()` reports the continuation step size stored on the device. For adaptive steppers this is the controller's proposal before the [next window limits the trial](continuation.md#adaptive-step-limits).
