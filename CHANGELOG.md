@@ -1,24 +1,26 @@
 # Changelog
 
-## 0.10.0 (unreleased)
+## 0.10.0
 
-clODE now ships a pure-Python wheel with OpenCL kernels. PyOpenCL builds the kernels for a single selected CPU or GPU. Building the clODE package no longer requires a C++ compiler or Bazel. The MATLAB bindings are not included.
+clODE requires Python 3.11 or newer and ships a pure-Python wheel with OpenCL kernels. PyOpenCL builds the kernels for a single selected CPU or GPU. Building the clODE package no longer requires a C++ compiler or Bazel. The MATLAB bindings are not included.
 
 - Define a reusable model with `InitialValueProblem`, or pass variables, parameters and a right-hand side directly to a simulator.
 - Select summary reductions or use event observers to retain transition times and corresponding state and auxiliary values.
 - Inspect per-simulation completion status, step count and last accepted step size. Continued solves preserve each simulation's attained time and state.
+- Fixed the [grid indexing of solver diagnostics](docs/continuation.md#match-diagnostics-to-a-parameter-grid). On multidimensional ensembles, status, final time, step count and both step sizes could appear at another member's coordinates. Remove any manual reordering used to compensate for this in development builds.
 - [Manual continuation](docs/continuation.md#the-explicit-controls) now raises `ValueError` if `shift_x0()` or `shift_tspan()` would copy an unwritten or invalidated result. Resetting the time window preserves a promoted initial state even if Python has yet to fetch it.
 - Fixed [adaptive time limits](docs/continuation.md#adaptive-step-limits) for BS23 and Dormand–Prince. Short windows and negative start times could cause overshoot or a failed step. Continued runs now retain the controller's next proposal instead of restarting at the minimum step after a completed window. This can change sample times and event measurements.
 - BS23 and Dormand–Prince now reject trials with a nonfinite state, endpoint derivative or error estimate. They retry with a smaller step when possible and report `STEPPER_FAILED` if the minimum step fails.
 - Fixed a write past the end of trajectory buffers. [Trajectory capacity](docs/trajectory_simulation.md#choosing-storage-and-checking-for-an-early-stop) includes the initial point. Members that fill storage early stop at the last saved sample and report `OUTPUT_CAPACITY_REACHED` unless the step limit also applies. Both `max_store` and `nout` must be positive.
 - Fetching a trajectory now excludes unwritten slots from numeric conversion. Those slots could trigger a NumPy warning or `FloatingPointError` even when every saved value was finite.
+- Calling `initialize_observer()` after `features(fetch_results=False)` now preserves the last output for `get_observer_results()`. Previously this sequence could raise a reshape error.
 - See [known runtime issues](docs/install.md#known-runtime-issues) before running adaptive ensembles on PoCL 7.2 CPUs or large normalized Schmitt ensembles on Windows Intel CPUs.
 - Compensated time and mean accumulation reduce loss of precision in long single-precision runs. Event-time interpolation and step-stage timing can change numerical results.
 - **Schmitt `active dip` and `local_max` amplitude can now return `NaN`.** This happens when at least one interval is complete but none contains a detected trough. [Check for missing measurements](docs/observers.md#missing-measurements) before classifying or averaging results.
 
 ### Migrating from 0.8 or 0.9
 
-Keep the exact clODE version and Python environment used for existing analyses. Test the [source installation](docs/install.md) in a separate environment before changing any pins. The [0.9.0 release](https://pypi.org/project/clode/0.9.0/) and [final C++/Bazel source tree](https://github.com/patrickfletcher/clODE/tree/dac4d033ce2495d82de7a23e1c694cf0d7886641) remain available.
+Keep the exact clODE version and Python environment used for existing analyses. Test the [0.10 installation](docs/install.md) in a separate environment before changing any pins. The [0.9.0 release](https://pypi.org/project/clode/0.9.0/) and [final C++/Bazel source tree](https://github.com/patrickfletcher/clODE/tree/dac4d033ce2495d82de7a23e1c694cf0d7886641) remain available.
 
 **Imports and setup**
 

@@ -1,6 +1,6 @@
 # clODE Documentation
 
-**Development version (0.10.0, unreleased).** [Install from source](install.md) to run these examples. The 0.9.0 release on PyPI has a different API.
+These guides use the **clODE 0.10 API**. [Check your installation](install.md) before running the examples. For clODE 0.9.0, see the [0.9 guides](https://github.com/patrickfletcher/clODE/tree/dac4d033ce2495d82de7a23e1c694cf0d7886641/docs).
 
 Welcome to clODE, a Python package for large-scale ODE ensemble simulation on OpenCL-capable devices. This site is organized around actual research workflows: define a model, run an ensemble across parameter grids, and extract or inspect the results you need without always storing full trajectories. Start with the workflow pages first; the deeper single-precision and numerical-accuracy material is kept separate for when you need it.
 

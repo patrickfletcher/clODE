@@ -1,11 +1,10 @@
 # Installation
 
-**0.10.0 is unreleased.** These guides use the development API. `pip install clode` installs the 0.9.0 release from PyPI instead. If you are upgrading, read the [migration notes](https://github.com/patrickfletcher/clODE/blob/main/CHANGELOG.md) first.
+These guides use **clODE 0.10**. If you are upgrading from 0.8 or 0.9, keep your original environment and review the [migration notes](https://github.com/patrickfletcher/clODE/blob/main/CHANGELOG.md#migrating-from-08-or-09) before changing an existing analysis.
 
-## Install from a source checkout
+## Create an environment
 
-Use Python 3.12 for a new environment. The current package requires Python 3.10 or newer.
-From the root of the [clODE checkout](https://github.com/patrickfletcher/clODE), create and activate an environment:
+Use Python 3.12 for a new environment. The package requires Python 3.11 or newer.
 
 ```bash
 python -m venv .venv
@@ -13,7 +12,19 @@ source .venv/bin/activate
 ```
 
 On Windows, use `.\.venv\Scripts\Activate.ps1` in PowerShell instead of `source .venv/bin/activate`.
-Then install the package:
+
+## Install from PyPI
+
+Check [published versions](https://pypi.org/project/clode/#history). If 0.10 is not listed yet, use the [source checkout](#install-from-a-source-checkout) below. Otherwise, install the latest 0.10.x release in your environment.
+
+```bash
+python -m pip install "clode~=0.10.0"
+python -m pip check
+```
+
+## Install from a source checkout
+
+From the root of the [clODE checkout](https://github.com/patrickfletcher/clODE), use the active environment to install the checked-out version.
 
 ```bash
 python -m pip install .

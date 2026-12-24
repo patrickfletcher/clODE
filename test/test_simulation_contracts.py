@@ -259,6 +259,65 @@ def test_set_solver_parameters_resets_device_dt() -> None:
     np.testing.assert_allclose(np.asarray(simulator.get_dt()).reshape(-1), [0.025])
 
 
+def test_grid_diagnostics_match_observer_cells_and_final_state_rows() -> None:
+    # Euler halves x each step. Four members cross 1 before the end of the window.
+    simulator = make_feature_simulator(
+        "stable_linear",
+        stepper=clode.Stepper.euler,
+        t_span=(10.0, 14.0),
+        dt=1.0,
+        observer=clode.Observer.threshold_crossing,
+        observer_configuration=clode.ThresholdCrossingConfig(
+            event_var="x", direction="falling", threshold=1.0, max_event_count=1,
+        ),
+    )
+    x0 = np.asfortranarray([[1.5, 3.0, 24.0], [48.0, 6.0, 3.0]])
+    simulator.set_ensemble(variables={"x": x0})
+    output = simulator.features()
+    assert output is not None
+
+    steps = np.array([[1, 2, 4], [4, 3, 2]])
+    crossed = steps < 4
+    np.testing.assert_array_equal(output.get_var_count("event"), crossed)
+    np.testing.assert_array_equal(
+        simulator.get_status(),
+        np.where(crossed, clode.SolverStatus.TERMINAL_EVENT_REACHED, clode.SolverStatus.COMPLETED),
+    )
+    np.testing.assert_array_equal(simulator.get_step_count(), steps)
+    np.testing.assert_array_equal(simulator.get_final_time(), 10.0 + steps)
+    np.testing.assert_array_equal(simulator.get_final_state()[:, 0], (x0 * 0.5**steps).ravel())
+
+
+@pytest.mark.parametrize("solve", ["transient", "trajectory"])
+def test_adaptive_grid_diagnostics_match_flat_members(solve: str) -> None:
+    simulator = make_trajectory_simulator(
+        "stable_linear",
+        stepper=clode.Stepper.dormand_prince,
+        t_span=(0.0, 1.0),
+        dt=0.125,
+        dtmax=0.5,
+        abstol=1e-6,
+        reltol=1e-4,
+    )
+    rates = np.array([[0.2, 2.0, 3.0], [4.0, 6.0, 9.0]])
+
+    def run(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        simulator.set_ensemble(parameters={"a": values, "b": 0.0})
+        if solve == "transient":
+            simulator.transient(update_x0=False, fetch_results=False)
+        else:
+            simulator.trajectory(update_x0=False, fetch_results=False)
+        np.testing.assert_array_equal(simulator.get_status(), clode.SolverStatus.COMPLETED)
+        return simulator.get_last_accepted_dt(), simulator.get_dt()
+
+    # Compare the same members on the same device without prescribing an adaptive mesh.
+    flat = run(rates.ravel())
+    grid = run(rates)
+    for reference, actual in zip(flat, grid):
+        assert np.ptp(reference) > 0
+        np.testing.assert_array_equal(actual, reference.reshape(rates.shape))
+
+
 def test_get_status_reports_max_steps_exhaustion() -> None:
     simulator = make_simulator(
         "stable_linear",
@@ -1204,6 +1263,45 @@ def test_feature_simulator_rejects_unknown_observer_variable_names() -> None:
             single_precision=True,
             **device_kwargs_for_tests(),
         )
+
+
+@pytest.mark.parametrize(
+    "observer", [clode.Observer.summary, clode.Observer.normalized_threshold_crossing]
+)
+@pytest.mark.parametrize("fetch_results", [False, True], ids=["deferred", "eager"])
+def test_observer_warmup_preserves_last_result(
+    observer: clode.Observer, fetch_results: bool
+) -> None:
+    def new_simulator() -> clode.FeatureSimulator:
+        return make_feature_simulator(
+            "hopf_normal_form",
+            stepper=clode.Stepper.rk4,
+            t_span=(0.0, 8.0),
+            dt=0.0625,
+            observer=observer,
+            observer_max_event_timestamps=4,
+        )
+
+    reference = new_simulator()
+    first = reference.features()
+    second = reference.features(initialize_observer=True)
+    assert first is not None and second is not None
+    assert not np.array_equal(first.to_ndarray(), second.to_ndarray(), equal_nan=True)
+
+    simulator = new_simulator()
+    simulator.initialize_observer()
+    with pytest.raises(ValueError, match="Must run features"):
+        simulator.get_observer_results()
+
+    result = simulator.features(fetch_results=fetch_results)
+    assert (result is not None) == fetch_results
+    simulator.initialize_observer()
+    saved = simulator.get_observer_results()
+    np.testing.assert_array_equal(saved.to_ndarray(), first.to_ndarray())
+
+    updated = simulator.features()
+    assert updated is not None
+    np.testing.assert_array_equal(updated.to_ndarray(), second.to_ndarray())
 
 
 def test_features_initialize_observer_path_refreshes_results() -> None:

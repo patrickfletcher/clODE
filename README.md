@@ -22,13 +22,14 @@ The package supports:
 
 ## Installation
 
-**0.10.0 is unreleased.** The examples below use the development version, not the 0.9.0 release on PyPI. From the root of this checkout, in a virtual environment:
+These examples use **clODE 0.10** and require Python 3.11 or newer. Check [PyPI](https://pypi.org/project/clode/#history) for a 0.10 release. If none is listed yet, [install from a source checkout](https://patrickfletcher.github.io/clODE/install/#install-from-a-source-checkout). Otherwise, install the latest 0.10.x release in a virtual environment.
 
 ```bash
-python -m pip install .
+python -m pip install "clode~=0.10.0"
+python -m pip check
 ```
 
-You also need an OpenCL runtime for your CPU or GPU. See the [installation guide](https://patrickfletcher.github.io/clODE/install/) and [migration notes for 0.8 and 0.9 users](https://github.com/patrickfletcher/clODE/blob/main/CHANGELOG.md).
+You also need an [OpenCL runtime](https://patrickfletcher.github.io/clODE/install/#choose-an-opencl-runtime) for your CPU or GPU. Users of 0.8 or 0.9 should read the [migration notes](https://github.com/patrickfletcher/clODE/blob/main/CHANGELOG.md#migrating-from-08-or-09) before upgrading.
 
 ## Quick Start
 

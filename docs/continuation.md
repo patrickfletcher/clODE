@@ -90,11 +90,18 @@ When you want a fresh observer pass on the current state instead, rerun the obse
 ## Solver diagnostics after a run
 
 - `get_status()` returns the solver-owned stop reason
+- `get_final_time()` returns the attained time
 - `get_step_count()` returns accepted step counts
 - `get_last_accepted_dt()` returns the width of the last accepted step
 - `get_dt()` returns the continuation step size currently stored on the device
 
 For adaptive steppers, `get_dt()` preserves the controller's proposal even when the current window has ended. It can exceed the last accepted width or the duration of the next window. The next solve applies its own time limit before evaluating the first trial.
+
+### Match diagnostics to a parameter grid
+
+When you pass a grid to `set_ensemble(parameters={"rate": rates})`, all five diagnostics use the same grid indices as `rates`. For a grid of shape `(2, 3)`, `get_status()[1, 0]` and `get_final_time()[1, 0]` describe the solve for `rates[1, 0]`. The same rule applies to grids of initial values.
+
+Final states have one row per member and trajectories have one list entry per member for a multi-member ensemble. The last grid axis varies fastest (NumPy C order), so cell `[1, 0]` in this example is member 3. Use `get_status().ravel()` to match those rows, or `get_final_state()[:, 0].reshape(rates.shape)` to plot the first state variable on the grid.
 
 ## Single-precision note
 

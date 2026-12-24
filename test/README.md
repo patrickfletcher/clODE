@@ -14,9 +14,10 @@ The files are not being physically moved into a final long-term directory layout
 
 ## Release gating
 
-- `smoke` runs on Linux, macOS, and Windows.
+- `smoke` runs against installed wheels on Linux, macOS, and Windows. CI checks Python 3.11, 3.12 and 3.15 across platforms plus 3.13 and 3.14 on Linux.
 - `release` is the OpenCL-backed release gate and currently combines `frontend`, `runtime_api`, and `numerics`.
 - `opencl` is kept as a compatibility alias for `release`.
+- CI and the release workflow run [the same wheel checks](../.github/actions/test-wheel/action.yml) on Linux with PoCL 5.0. The tests run from a temporary directory containing the test suite and tools so the source tree cannot shadow the installed package. Use the checkout matching the wheel for these tests. The sdist omits nested test suites.
 - `extended` adds OpenCL internals, kernel components and supplemental numerical checks. The [compiled Runge–Kutta tableaux](kernel_components/test_stepper_tableaux.py), trajectory storage guards and two exact observer ordering tests also run in `release`.
 
 ## Running by bundle

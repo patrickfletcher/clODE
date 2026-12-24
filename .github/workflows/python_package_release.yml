@@ -3,59 +3,107 @@ name: Release
 on:
   push:
     tags:
-      - 'v*'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
+    inputs:
+      testpypi_version:
+        description: "Leave blank to build and test only. To upload to TestPyPI, enter the exact RC version from a release branch."
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    if: github.event_name == 'workflow_dispatch' || github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the requested release and source commit
+        env:
+          RC: ${{ inputs.testpypi_version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            git merge-base --is-ancestor HEAD origin/main
+            echo "EXPECTED_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          elif [[ -n "$RC" ]]; then
+            [[ "$RC" =~ ^[0-9]+\.[0-9]+\.[0-9]+rc[0-9]+$ ]]
+            [[ "$GITHUB_REF" == "refs/heads/release/${RC%rc*}" ]]
+            echo "EXPECTED_VERSION=$RC" >> "$GITHUB_ENV"
+          fi
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install packaging dependencies
-        run: python -m pip install --upgrade pip build twine && python -m pip check
+      - name: Build and check distributions
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build --outdir dist
+          python -m twine check --strict dist/*
 
-      - name: Build distribution artifacts
-        run: python -m build --outdir dist
+      - uses: ./.github/actions/test-wheel
 
-      - name: Verify build metadata
-        run: python -m twine check dist/*
+      - name: Verify installed version and archive contents
+        run: |
+          if [[ -n "$EXPECTED_VERSION" ]]; then
+            python -I tools/check_distribution.py --expected-version "$EXPECTED_VERSION"
+          else
+            python -I tools/check_distribution.py
+          fi
+          sha256sum dist/*
 
       - name: Upload distribution artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-package-dist
           path: dist/*
+          if-no-files-found: error
 
-  publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+  testpypi:
+    if: github.event_name == 'workflow_dispatch' && inputs.testpypi_version != '' && github.ref_type == 'branch'
     needs: build
     runs-on: ubuntu-latest
+    environment: testpypi
     permissions:
-      contents: read
       id-token: write
     steps:
-      - name: Download distribution artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-dist
+          path: dist
+
+      - name: Publish the candidate to TestPyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          password: ${{ secrets.PYPI_TEST_TOKEN }}
+
+  publish:
+    if: github.event_name == 'push' && github.event.created && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-package-dist
           path: dist
 
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

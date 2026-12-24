@@ -345,7 +345,9 @@ class Simulator:
 
 		You may pass full `(ensemble_size, n)` arrays or dictionaries keyed by
 		variable/parameter name. Dictionary values may be scalars or arrays with a
-		shared shape; scalar values are broadcast across the new ensemble.
+		shared shape. Scalars broadcast across the new ensemble. Grid indices map
+		to member rows in NumPy C order (last axis varies fastest). Solver
+		diagnostics use the same grid indices.
 
 		Unspecified entries fall back to the stored defaults. When the ensemble size
 		stays unchanged or expands from size 1, the current device initial state is
@@ -566,9 +568,11 @@ class Simulator:
 		of the last accepted step.
 		"""
 		if self._solver_state.current_dt is None:
+			# Each diagnostic is already one scalar per member. Undo the IVP's
+			# C-order grid flattening here, after device buffers have been read.
 			self._solver_state.current_dt = np.array(
 				self._integrator.get_dt(), dtype=np.float64
-			).reshape(self._ensemble_shape, order="F")
+			).reshape(self._ensemble_shape, order="C")
 		return self._solver_state.current_dt
 
 	def get_status(self) -> np.ndarray:
@@ -582,7 +586,7 @@ class Simulator:
 				raise ValueError("Must run a simulation before getting status")
 			self._solver_state.status = np.array(
 				status, dtype=np.int32
-			).reshape(self._ensemble_shape, order="F")
+			).reshape(self._ensemble_shape, order="C")
 		return self._solver_state.status
 
 	def get_step_count(self) -> np.ndarray:
@@ -593,7 +597,7 @@ class Simulator:
 				raise ValueError("Must run a simulation before getting step count")
 			self._solver_state.step_count = np.array(
 				step_count, dtype=np.uint64
-			).reshape(self._ensemble_shape, order="F")
+			).reshape(self._ensemble_shape, order="C")
 		return self._solver_state.step_count
 
 	def get_last_accepted_dt(self) -> np.ndarray:
@@ -608,7 +612,7 @@ class Simulator:
 				raise ValueError("Must run a simulation before getting accepted step width")
 			self._solver_state.last_accepted_dt = np.array(
 				accepted_dt, dtype=np.float64
-			).reshape(self._ensemble_shape, order="F")
+			).reshape(self._ensemble_shape, order="C")
 		return self._solver_state.last_accepted_dt
 
 	def get_final_time(self) -> np.ndarray:
@@ -619,7 +623,7 @@ class Simulator:
 				raise ValueError("Must run a simulation before getting final time")
 			self._solver_state.final_time = np.array(
 				final_time, dtype=np.float64
-			).reshape(self._ensemble_shape, order="F")
+			).reshape(self._ensemble_shape, order="C")
 			if (
 				self._solver_state.problem_data_needs_pull
 				and self._solver_state.current_time is None
