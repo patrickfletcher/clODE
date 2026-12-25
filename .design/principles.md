@@ -19,4 +19,4 @@ Choose work by its value in research with collaborators. Can a colleague reprodu
 | --- | --- | --- |
 | Problem definition, ensemble inputs, integration, measurement, retention and diagnostics. Time protocols, reusable ensemble generation and stiff integration are development goals. | Plotting recipes, specialized sampling backends and model exchange. XPP and AUTO workflows matter where collaborators need to move from a sweep to detailed analysis. | Interactive exploration such as Gridtool, rendering and persistent model databases. These should be possible through the public API. |
 
-Promote a repeated need into the library when it governs how a problem is solved or how results must be interpreted. Keep installation small. See the [package map](../package_state.md) for current support and the [roadmap](../development_roadmap.md) for proposals.
+Promote a repeated need into the library when it governs how a problem is solved or how results must be interpreted. Keep installation small. See [architecture](architecture.md) for current support and the [roadmap](roadmap.md) for proposals.

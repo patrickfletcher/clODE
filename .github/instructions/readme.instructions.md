@@ -5,9 +5,5 @@ description: Use when editing the repo landing page or package index long descri
 
 # README Rules
 
-- `README.md` is the shared GitHub landing page and package-index long description.
-- Keep it concise: positioning, install path, one quick-start example, core capabilities, and links outward.
-- Prefer absolute URLs so package-index rendering stays correct.
-- Avoid deep API detail, contributor workflow detail, long benchmark discussion, and implementation-history narration.
-- If wording, scope, or ownership changes, consult `.design/reference/public_surfaces_plan.md`.
+- Follow the [README guidance](../../.design/MAINTENANCE.md#writing-for-users) for GitHub and PyPI. Keep detailed APIs, contributor instructions and benchmark results in the linked guides.
 - If the task coordinates README with docs pages or the paper, use the `public-surface-sync` skill.

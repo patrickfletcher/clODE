@@ -1,12 +1,11 @@
 ---
 applyTo: "clode/kernels/**"
-description: Use when editing OpenCL kernels under clode/kernels/. Read the single-precision ODE solver guide first and keep kernel numerics lean, stable, and evidence-backed.
+description: Use when editing OpenCL kernels under clode/kernels/. Read the numerical safeguards before changing kernel arithmetic.
 ---
 
 # Kernel Numerics Rules
 
-- Read `.design/reference/single_precision_ode_solver_guide.md` before changing solver math, reductions, tolerances, scaling, time integration, or mixed-precision behavior in `clode/kernels/**`.
-- For repo-specific float32 behavior, time bookkeeping, observer numerics, interpolation, or feature accumulation, also read `.design/reference/single_precision_numerics_note.md` when relevant.
-- Let each stepper or observer own only the state and stage-time geometry it actually needs; keep shared wrappers minimal.
-- Avoid numerically hostile algebra, naive reductions, and tolerance tightening that is not justified in float32.
-- When kernel numerics behavior or guidance changes, update the smallest relevant `.design/reference/` note in the same PR.
+- Start with [numerical safeguards](../../.design/reference/numerics.md). Follow the [accepted step](../../.design/reference/numerics.md#follow-the-accepted-step) when changing stage times, reductions or controller behavior.
+- For detector changes, check [event placement and order](../../.design/reference/observers.md#event-placement-and-order). For buffer changes, check [layout and readback](../../.design/reference/opencl.md).
+- Keep shared wrappers small. Let each method or observer own the state and stage times it needs.
+- Justify stricter tolerances in the target precision. Update the affected reference in the same PR when a numerical guarantee changes.

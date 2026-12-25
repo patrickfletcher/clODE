@@ -16,40 +16,19 @@ Keep README, docs pages, the paper, and related public wording aligned without c
 - The user wants the package narrative, docs-home copy, or paper framing updated together.
 - A feature or workflow change means multiple public surfaces now need the same current-package story.
 
-## Required Reads
+## Where to start
 
-Always read:
+Use [writing for users](../../../.design/MAINTENANCE.md#writing-for-users) to identify the reader and the page that owns the answer. Consult only the guidance needed for the change.
 
-1. `.design/reference/public_surfaces_plan.md`
+- [Site organization and build checks](../../../.design/MAINTENANCE.md#documentation-site)
+- [Research claims and paper evidence](../../../.design/reference/validation.md#evidence-for-a-paper)
+- [Current capabilities and boundaries](../../../.design/architecture.md)
 
-Then add only what the scope needs:
-
-- docs pages or docs navigation: `.design/reference/docs_layout_plan.md`
-- paper, publication claims, or citation-adjacent wording: `.design/reference/joss_audit.md`
-- current package facts or capability boundaries: `.design/package_state.md`
-- touched public files and only the smallest supporting docs, examples, or tests needed to back the claims you are editing
-
-Use `design-doc-audit` instead when the task is about `.design` itself rather than public-facing copy.
-
-## Default Bias
-
-- Keep each public surface doing its own job.
-- Describe the current Python package and supported workflows directly.
-- Avoid development-history narration, removed internal layers, and implementation archaeology.
-- Do not widen claims beyond the current evidence base.
-- Prefer the smallest coordinated set of edits that keeps the public story consistent.
+For work on the maintainer guides themselves, use `design-doc-audit`.
 
 ## Procedure
 
-1. Identify which public surfaces are in scope and what claims or wording need to stay aligned.
-2. Load the minimum evidence set needed to support those claims.
-3. Update each touched surface according to its role: landing page, docs-home or guide, contributor note, or research-facing paper.
-4. If the edits change the meaning of a public-surface policy note, update `.design/reference/public_surfaces_plan.md` or the smallest related note in the same pass.
-5. Validate the touched markdown and config files.
-
-## Success Criteria
-
-- README, docs, and paper tell one current, evidence-backed story.
-- `README.md` stays concise and package-index safe.
-- The docs site stays task-oriented rather than duplicating the landing page.
-- The paper stays research-facing rather than turning into user onboarding.
+1. Identify the claim and the affected pages. Check it against the current package, a runnable example or a discriminating test.
+2. Explain the claim in its primary home. Link from other pages where readers need the detail. Omit implementation history.
+3. Limit edits to the affected surfaces. Update the [maintenance guidance](../../../.design/MAINTENANCE.md) if page responsibilities change.
+4. Check links, rendering and any changed examples. Verify that the README works on the package index, the guides support the task and the paper's claims stay within the evidence.

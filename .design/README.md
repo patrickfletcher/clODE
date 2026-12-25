@@ -1,17 +1,25 @@
 # Working on clODE
 
-**[Project principles](reference/project_principles.md) · [Current package](package_state.md) · [Next task](next_pr.md) · [Roadmap](development_roadmap.md)**
+**[Current focus](roadmap.md#current-focus) · [Principles](principles.md) · [Architecture](architecture.md) · [Roadmap](roadmap.md)**
 
-Choose the question that brought you here. For a typo, local repair or test rerun, go straight to the affected file and its checks.
+clODE combines ensemble simulation with on-device analysis of dynamical systems. Start with the question you need to answer. For a local fix, go straight to the affected code and its tests.
 
-| I need to… | Start here |
+| Question | Start here |
 | --- | --- |
-| Understand the research goals or discuss a tradeoff | [Principles](reference/project_principles.md) and [development direction](development_roadmap.md) |
-| Find the owner of a behavior | [Package map](package_state.md), then the linked code and tests |
-| Check a scientific assumption | [Technical references](reference/README.md) for timing, layout, measurements and precision |
-| Choose work or record a new idea | [Next task](next_pr.md) or [open questions](ideas.md) |
-| Change user guidance | [Writing for users](reference/public_surfaces_plan.md) |
-| Run tests or prepare a release | [Test selection](../test/README.md) or [contributor guide](../CONTRIBUTING.md) |
-| Maintain this collection | [Editing rules](MAINTENANCE.md) |
+| What belongs in the library? | [Research goals, tradeoffs and boundaries](principles.md) |
+| What ships today and where is it implemented? | [Capabilities, ownership and compatibility](architecture.md) |
+| What should we try next and why? | [Current experiment and development direction](roadmap.md) |
+| Where do I put an uncommitted idea? | [Open questions](ideas.md) or the [inbox](ideas.md#inbox) |
+| Which guidance needs updating? | [Maintenance](MAINTENANCE.md) and [writing for users](MAINTENANCE.md#writing-for-users) |
 
-Use [Git history](MAINTENANCE.md#recovering-history) for previous decisions.
+## Technical references
+
+| Question | Read |
+| --- | --- |
+| Which ensemble member does this value describe? | [OpenCL memory layout, transfers and safe readback](reference/opencl.md) |
+| What happens after a stop, reset or another call? | [Time, state and continuation](reference/continuation.md) |
+| What triggered an event and what was measured? | [Observers, event placement and retained results](reference/observers.md) |
+| Could rounding change the result? | [Solver arithmetic, time and reductions](reference/numerics.md) |
+| What evidence would support this change or claim? | [Numerical checks, reproducibility and paper evidence](reference/validation.md) |
+
+See the [user guides](../docs/index.md) for supported workflows, [test selection](../test/README.md) for commands and [Contributing](../CONTRIBUTING.md) for setup and releases. Use [Git history](MAINTENANCE.md#recovering-history) for earlier decisions.

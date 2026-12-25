@@ -1,6 +1,6 @@
 # OpenCL memory and execution
 
-Use this note when changing member order, buffer layout, allocation or readback. Verify each assumption with a workload that can expose the wrong mapping.
+A grid index identifies a member. A device offset locates one field of that member. Check both mappings when changing a transfer.
 
 ## Member indexing and device layout
 
@@ -18,7 +18,7 @@ The [OpenCL buffers](../../clode/_opencl/buffers.py) and [kernels](../../clode/k
 
 For example, [feature readback](../../clode/simulation/features.py) unpacks the matrix in Fortran order. [Named feature access](../../clode/simulation/results.py) then reshapes one column to the grid in C order. The [diagnostic getters](../../clode/simulation/base.py) take only the second step. Using Fortran order for that step would put member 2 at grid index `[0, 1]` instead of member 1.
 
-**If diagnostics are grouped later**, a Python record can expose the existing separate arrays. Preserve the `int32` status, `uint64` step count and solver-precision real buffers (returned as `float64` on readback). A device array of structs would store one record at index `i`. Match field types, offsets, alignment, padding and record stride against the kernel declaration on each target device using the [struct utilities](../../clode/_opencl/structs.py). Reshape the record vector in C order. Recheck access costs and verify fields with distinguishable values across members.
+Status uses `int32`, step count uses `uint64` and real buffers use solver precision, widened to `float64` on readback. A Python record could group these separate arrays. A device array of structs would instead put one record at index `i`. Check [field offsets and record stride](#structs-and-execution-changes), remeasure access costs and reshape the record vector in C order.
 
 Keep the [packing test](../../test/test_opencl_buffers.py) and [grid regressions](../../test/test_simulation_contracts.py) complementary. A nonsquare grid with different stop reasons and step sizes exposes permutations that identical members hide.
 
@@ -36,12 +36,12 @@ For counts `[2, 4]` and capacity 8, [BufferManager](../../clode/_opencl/buffers.
 
 Converting an unwritten float32 signaling NaN can warn or raise under strict NumPy settings. Slicing afterward is too late. Preserve nonfinite values and diagnostics within saved samples. Avoid blanket warning filters, value-based padding detection and clearing a whole device allocation on every solve.
 
-When changing the transfer layout, prefill outputs with a recognizable bit pattern, exercise unequal lengths and missing fields, and compare each saved value with the device data. Test deferred fetches and reuse as well as a fresh allocation. For a new dense observer schema, check every column after a solve with no events. A guard region beyond capacity checks excess writes independently of these read tests.
+When changing the transfer layout, [prefill outputs](../../test/kernel_components/test_trajectory_storage.py) with a recognizable bit pattern, exercise unequal lengths and missing fields, and compare each saved value with the device data. Test deferred fetches and reuse as well as a fresh allocation. For a new dense observer schema, check every column after a solve with no events. A guard region beyond capacity checks excess writes independently of these read tests.
 
 ## Structs and execution changes
 
-[Host-populated structs](../../clode/_opencl/structs.py) use PyOpenCL's `match_dtype_to_c_struct`. Verify field types, offsets, alignment and padding on each device. [Packing tests](../../test/test_opencl_structs.py) and the [runtime probe](../../tools/probe_opencl_runtime.py) check the boundary.
+[Host-populated structs](../../clode/_opencl/structs.py) use PyOpenCL's `match_dtype_to_c_struct`. Verify field types, offsets, alignment, padding and record stride on each device. [Packing tests](../../test/test_opencl_structs.py) and the [runtime probe](../../tools/probe_opencl_runtime.py) check the boundary.
 
 [Observer state](../../clode/_opencl/observer_metadata.py) is opaque storage on the host. Equal total sizes alone cannot establish compatible field order. With retained events the [normalized Schmitt kernel](../../clode/kernels/observers/observer_normalized_schmitt_trigger.clh) places event arrays after the history, while the host descriptor appends them later. Verify offsets before exposing individual fields. Check zero auxiliary variables separately from zero event slots.
 
-For build problems capture the device, driver, effective source, options and [build log](../../clode/_opencl/program_cache.py). Measure compilation separately from steady-state execution. For allocation or transfer changes, measure reuse, peak bytes and end-to-end cost while retaining the same [storage checks](../../test/kernel_components/test_trajectory_storage.py).
+For build problems capture the device, driver, effective source, options and [build log](../../clode/_opencl/program_cache.py). Measure compilation separately from steady-state execution. For allocation or transfer changes, measure reuse, peak bytes and end-to-end cost while retaining the same storage checks.

@@ -1,6 +1,6 @@
 # Test Suite Layout
 
-See the [bundle runner](../tools/run_test_bundle.py) for exact selection and [choosing evidence](../.design/reference/testing_audit.md) for test design.
+See the [bundle runner](../tools/run_test_bundle.py) for exact selection and [choosing evidence](../.design/reference/validation.md#choose-a-check) for test design.
 
 ## Current domain taxonomy
 

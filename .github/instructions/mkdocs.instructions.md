@@ -1,11 +1,10 @@
 ---
 applyTo: "mkdocs.yml"
-description: Use when editing the MkDocs navigation or docs-site configuration. Keep the docs IA incremental and task-oriented.
+description: Use when editing the MkDocs navigation or docs-site configuration. Keep navigation organized by user task.
 ---
 
 # Docs Nav Rules
 
-- Keep the docs navigation aligned with the current task-oriented IA rather than a broad page dump.
-- Do not promote contributor docs, generated output, or internal maintainer notes into the user docs nav.
-- Prefer a small curated examples surface over a large gallery.
-- If the nav structure or page ownership changes, consult `.design/reference/docs_layout_plan.md` first.
+- Consult the [site guidance](../../.design/MAINTENANCE.md#documentation-site) when changing navigation or page ownership.
+- Keep contributor guidance, generated files and internal notes out of the user navigation.
+- Keep the list of examples short and easy to scan.
