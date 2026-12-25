@@ -60,32 +60,13 @@ python -I tools/check_readme.py
 python -m mkdocs build --strict
 ```
 
-Bundle intent:
+See [test selection and evidence](test/README.md) for the scope of each bundle.
 
-- `smoke`: driver-independent packaging and frontend checks.
-- `frontend`: user-facing conversion and ingestion checks.
-- `runtime_api`: public runtime and simulator contracts.
-- `numerics`: numerical regression coverage.
-- `release`: the OpenCL-backed release gate.
-- `opencl_internal`: focused tests for internal OpenCL support layers.
+## Documentation and project direction
 
-## Docs and public surfaces
+Start with the [maintainer guide](.design/README.md) for design decisions and open work. Update the smallest relevant page when changing behavior, evidence or priorities. Keep durable lessons with the decisions they inform. Git holds historical plans.
 
-Keep the public-facing surfaces distinct:
-
-- `README.md`: GitHub landing page and package index long description.
-- `docs/index.md`: documentation home page.
-- `paper/paper.md`: research-facing narrative.
-
-When a change affects user workflows, examples, or project positioning, update the relevant public surface in the same pass. Keep public wording centered on the current Python package and supported workflows; do not add historical implementation archaeology to user-facing pages. Because `README.md` also serves as the package index long description, keep it concise and prefer absolute URLs over repo-relative links.
-
-## Maintainer planning docs
-
-The repo-local planning surface lives under `.design/`.
-
-- Start with `.design/README.md` and stop at the smallest read set that fits the task.
-- Keep the root `.design/` docs small and authoritative; move deep dives to `.design/reference/`, history to `.design/archived/`, and scratch work to `.design/tmp/`.
-- If a change affects package layout, the active implementation target, or the meaning of a reference note, update the smallest authoritative `.design` doc in the same pass.
+The [README](README.md) doubles as the package index description. Use absolute links there. Put usage and interpretation in the [user guides](docs/index.md) and research claims in the [paper](paper/paper.md).
 
 ## Pull requests
 
