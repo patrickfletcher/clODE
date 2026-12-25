@@ -1,110 +1,19 @@
-# Observer Concept Audit
+# From an observer definition to a result
 
-Purpose: record the current, implementation-verified observer model in clODE and identify the explicit open design questions.
-Read when: changing observer families, observer config surfaces, observer runtime settings, or observer output/readout semantics.
-Update when: observer family behavior, observer config classes, kernel observer contracts, or verified observer tests change.
+Use this path when changing a measurement. Watch for changes to initialization, detection, accumulation or storage that could affect the same reported value.
 
-## Bottom line
+1. **Resolve the request.** [Configuration types](../../clode/observers/types.py) and [definitions](../../clode/observers/_definitions.py) determine the family, channels, runtime settings, retained event slots and feature schema. Preserve [channel routing](observer_event_feature_variable_contract.md) on both typed and compatibility paths.
+2. **Build and allocate.** [Metadata](../../clode/_opencl/observer_metadata.py) and the [source builder](../../clode/_opencl/source_builder.py) must agree with the selected kernel about precision, shape, macros and field order. Check [device layouts](pyopencl_leverage_audit.md) before reading opaque state or reusing an allocation.
+3. **Initialize.** A normalized detector uses a [warmup pass](../../clode/kernels/initializeObserver.cl) to derive levels. It samples accepted endpoints, then measures from the original initial conditions. [Explicit initialization](../../clode/simulation/features.py) preserves the previous feature table, including a deferred result.
+4. **Measure.** [Feature integration](../../clode/kernels/features.cl) advances observer history only after an accepted step. The observer receives elapsed time from the solver and preserves its accumulated state across ordinary continued calls.
+5. **Return data.** Each family writes its [declared columns](observer_readout_audit.md). Check the denominator behind a measurement as well as its value. Missing troughs, incomplete periods and zero events have different consequences.
 
-- Observers are compile-time selected kernel families with persistent per-work-item observer state and a fixed readout schema resolved on the Python side.
-- Canonical semantic observer families are `summary`, `threshold_crossing`, `normalized_threshold_crossing`, `schmitt_trigger`, `normalized_schmitt_trigger`, `local_max`, and `normalized_neighborhood_return`.
-- Family-specific semantic config classes are live for threshold, Schmitt, local-maximum, and neighborhood-return observers.
-- Compatibility surfaces (`ObserverParams`, legacy `observer_*` constructor kwargs, and `set_observer_parameters(...)`) remain supported.
-- The active open design question is the build-specialized readout bundle/selectability seam tracked in `.design/next_pr.md`.
+## Accepted-step history
 
-## Fast path
+The six event detectors use the [three-sample helpers](../../clode/kernels/observers.cl) to keep elapsed coordinates aligned with state, slope and auxiliary samples. Two endpoints suffice for a linear crossing. Extrema and competing events on one step still need the [refinement and ordering rules](ode_event_interpolation_note.md). Retain that history across calls even when no event coordinates are saved.
 
-- For current readout schema facts, use `.design/reference/observer_readout_audit.md`.
-- For canonical versus compatibility policy, use `.design/reference/compatibility_boundary_audit.md`.
-- For `e_var_ix` and `f_var_ix` routing, use `.design/reference/observer_event_feature_variable_contract.md`.
-- For active implementation scope, use `.design/next_pr.md`.
-- Historical rationale archived from this note is in `.design/archived/observer_concept_cleanup_2026_05_31/observer_concept_audit.md`.
+Keep rolling updates shared and scientific rules in the [family kernels](../../clode/kernels/observers/). Give pointer helpers explicit address spaces and lengths. Check initial history, same-step event order, zero auxiliaries and zero retention separately.
 
-## Verified implementation state
+## Evidence
 
-### Python observer surfaces
-
-- `clode.observers.types.Observer` defines one canonical enum entry per semantic family.
-- `ThresholdCrossingConfig` supports `threshold_crossing` and `normalized_threshold_crossing`.
-- `SchmittTriggerConfig` supports `schmitt_trigger` and `normalized_schmitt_trigger`.
-- `LocalMaximumConfig` supports `local_max` and enforces one-variable maxima detection (`e_var_ix == f_var_ix` through config mapping).
-- `NeighborhoodReturnConfig` supports `normalized_neighborhood_return`.
-- `FeatureSimulator.set_observer_configuration(...)` and `get_observer_configuration(...)` round-trip semantic config objects for the active observer family.
-- `FeatureSimulator.set_observer_parameters(...)` remains the compatibility path for broad parameter updates.
-
-### Build and runtime model
-
-- Observer definitions resolve through `clode/observers/_definitions.py` into `ResolvedObserverSpec`.
-- Readout feature names and observer-state layouts are resolved per observer definition (and summary variant when applicable).
-- `SourceBuilder` compiles features kernels with one observer define plus resolved observer build variant/preamble.
-- `OpenCLFeatureExecutor` runs one resolved observer spec per built features program.
-
-### Kernel observer contract
-
-`clode/kernels/observers.cl` defines the shared observer method lifecycle and includes family CLH implementations:
-
-- `initializeObserverState(...)`
-- `warmupObserverState(...)` (for two-pass families)
-- `initializeEventDetector(...)`
-- `updateObserverState(...)`
-- `eventFunction(...)`
-- `computeEventFeatures(...)`
-- `finalizeFeatures(...)`
-
-Shared accepted-step history helpers (`K=2` and `K=3`, including per-variable variants) are live in this file.
-
-### Family behavior summary
-
-| Family | Pass mode | Event detection channel | Notes |
-| --- | --- | --- | --- |
-| `Observer.summary` | one pass | none | summary reductions only |
-| `Observer.threshold_crossing` | one pass | `eVarIx` | absolute threshold crossing |
-| `Observer.normalized_threshold_crossing` | two pass | `eVarIx` | warmup-derived threshold |
-| `Observer.schmitt_trigger` | one pass | `eVarIx` | absolute Schmitt transitions |
-| `Observer.normalized_schmitt_trigger` | two pass | `eVarIx` | warmup-derived Schmitt transitions |
-| `Observer.local_max` | one pass | `fVarIx` | local-extrema event streams, IMI/amplitude outputs |
-| `Observer.normalized_neighborhood_return` | two pass | anchor/threshold on `eVarIx`; extrema tracking uses `fVarIx` | normalized neighborhood-exit detector |
-
-## Verified tests and evidence
-
-The current tree includes direct tests for:
-
-- semantic config round-trips for threshold and Schmitt families, including normalized Schmitt with optional slope gates (`dx_up_threshold`, `dx_down_threshold`)
-- Schmitt threshold validation (`x_up_threshold >= x_down_threshold`)
-- rejection of derivative-threshold knobs on absolute `schmitt_trigger` and unit-interval validation on `normalized_schmitt_trigger`
-- Schmitt `active dip` uses the last eligible trough within an up-to-up period, including separate eligibility for amplitude. See [missing measurements](../../docs/observers.md#missing-measurements).
-- normalized-threshold range validation and positive neighborhood radius validation
-- feature-name/readout expectations for threshold and Schmitt families
-- first-step and isolated-zero reversals, extrema in the slope bracket, and ordering by step fraction when a feature turn and trigger coincide
-
-See:
-
-- `test/test_simulation_contracts.py`
-- `test/test_features.py`
-- `test/core_numerics/test_observer_localization.py`
-- `test/core_numerics/test_observer_minima.py`
-- `test/core_numerics/test_observer_event_order.py`
-- `test/kernel_components/test_kernel_math.py`
-
-## Active design work (explicitly not implementation facts)
-
-- Readout packaging remains open: which shared readout bundles should be selectable across the event observers, and which outputs should remain family-local extras?
-- Schmitt duration outputs (`up duration`, `down duration`, `duty`) are now part of the current canonical Schmitt readout schemas and remain family-local extras inside the emerging bundle vocabulary unless later evidence shows reuse beyond Schmitt.
-- `min_amp` and `max_event_count` now have settled semantic homes across the current event-triggering families; future sharing should stay on the readout-declaration side rather than through another cross-family config bundle.
-
-These are planning/implementation-tracking items, not all landed behavior yet; active tracking surfaces remain `.design/next_pr.md` and `.design/ideas.md`.
-
-## Evidence anchors
-
-- `clode/observers/types.py`
-- `clode/observers/_definitions.py`
-- `clode/simulation/features.py`
-- `clode/_opencl/source_builder.py`
-- `clode/_opencl/executors.py`
-- `clode/kernels/observers.cl`
-- `clode/kernels/observers/observer_threshold_crossing.clh`
-- `clode/kernels/observers/observer_schmitt_trigger.clh`
-- `clode/kernels/observers/observer_local_maximum.clh`
-- `clode/kernels/observers/observer_normalized_neighborhood_return.clh`
-- `test/test_simulation_contracts.py`
-- `test/test_features.py`
+Use [config and warmup tests](../../test/test_simulation_contracts.py), [feature tests](../../test/test_features.py), [event ordering](../../test/core_numerics/test_observer_event_order.py), [minima](../../test/core_numerics/test_observer_minima.py) and [kernel helper checks](../../test/kernel_components/test_kernel_math.py) as appropriate.

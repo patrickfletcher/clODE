@@ -1,50 +1,17 @@
-# Next PR
+# Next task — try one research workflow
 
-Purpose: the single active implementation target.
-Read when: you need the current highest-priority PR scope, rationale, or acceptance criteria.
-Update when: the active target changes, the scope narrows or broadens, or the acceptance criteria change.
+**Decision to inform.** What must a researcher be able to ask of an ensemble solve, and how can we tell that the answer is right? Use the released API first. The model and eventual tutorial remain open.
 
-## Title
+## A small trial
 
-Observer readout bundle/selectability proof
+1. Pick one recurring task and one plausible wrong answer. A map cell attributed to the wrong member or an incomplete interval reported as a measurement would both qualify.
+2. Run the smallest headless calculation that distinguishes the two outcomes. Record inputs, method, precision, device, observation window and what was saved. Check the relevant member, time, status and measurement against an analytic result or independent reference.
+3. Explain the result as a colleague would use it. Identify any missing information, unnecessary output or need to rerun. Distinguish inspecting a captured trajectory from simulating it again.
 
-## Scope
+## When to stop
 
-Resume the threshold-family readout-bundle proof now that solver-owned time-base ownership and continuation semantics are landed. The next narrow target is to define a small set of build-specialized readout bundles on top of the current full-event-geometry defaults without reopening the time-ownership work.
+- A reader can reproduce the calculation and explain which results are valid, or can reproduce the specific obstacle.
+- State what deserves a regression test, a tutorial, both or neither. Discard a weak candidate. Avoid committing to a showcase.
+- Recommend one follow-up based on the evidence. If an interface change looks useful, check the need against another workflow before specifying it.
 
-This target should:
-
-- define the first `event geometry`, `oscillation core`, and `trajectory summary` bundles on top of the threshold-family observers
-- keep family-specific semantic configs rather than inventing a new cross-family config object
-- prove that bundle selection specializes feature schema and persistent layout without regressing existing full-geometry outputs
-- keep the landed continuation semantics unchanged and treat the new time-base note as a dependency, not as scope to revisit
-
-**Strictly out of scope:**
-
-- Reopening `set_tspan()` or `shift_tspan()` semantics
-- New observer families
-- Generic chunk orchestration or progress APIs
-- Register-pressure cleanup unrelated to bundle specialization
-
-## Why Now
-
-The continuation blocker is gone. The next highest-value observer work is to make readout scope intentional and testable instead of leaving every event family at one coarse always-on schema.
-
-## Acceptance Criteria
-
-- [ ] Threshold-family observers expose at least the first proved `event geometry`, `oscillation core`, and `trajectory summary` bundles.
-- [ ] Bundle choice specializes feature schema and persistent layout through the existing observer-definition and build-key machinery.
-- [ ] Full-geometry threshold outputs remain available and backward-compatible.
-- [ ] Tests cover schema selection, output naming, persistent-layout specialization, and a no-regression path for the current full threshold outputs.
-- [ ] The landed continuation note remains authoritative and no new time-ownership drift appears in docs or code.
-
-## Key Refs
-
-- `.design/reference/observer_readout_audit.md`
-- `.design/reference/compatibility_boundary_audit.md`
-- `.design/reference/continuation_timebase_note.md`
-- `clode/observers/_definitions.py`
-- `clode/observers/types.py`
-- `clode/simulation/features.py`
-- `test/test_features.py`
-- `test/test_simulation_contracts.py`
+A documentation improvement may suffice. If the obstacle is selective capture, compare the [broader output design](development_roadmap.md#design-the-solve-around-the-result) with the [threshold-only option](reference/observer_readout_audit.md#selective-threshold-outputs). Keep API changes, a kernel rewrite and new solvers outside this trial.

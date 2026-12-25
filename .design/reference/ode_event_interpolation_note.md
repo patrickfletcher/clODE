@@ -23,12 +23,6 @@ Update when: clODE adopts new interpolation helpers or event-detection semantics
 - Prefer bounded interpolation helpers with explicit edge-case handling.
 - Require focused tests for coarse-step behavior, near-flat slopes, and multi-crossing intervals.
 
-## Historical note
-
-Earlier Hermite-forward exploration is archived for reference only:
-
-- `.design/archived/interpolation_policy_refresh_2026_05_31/ode_event_interpolation_note.md`
-
 ## Evidence anchors
 
 - `clode/kernels/clODE_utilities.cl`
