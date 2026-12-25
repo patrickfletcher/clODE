@@ -5,35 +5,24 @@
 [![Documentation](https://img.shields.io/badge/docs-online-blue.svg)](https://patrickfletcher.github.io/clODE/)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](https://patrickfletcher.github.io/clODE/LICENSE/)
 
-clODE is a Python package for large-scale simulation of ODE ensembles on OpenCL-capable CPUs and GPUs. It is built for parameter sweeps and ensemble studies where you need to run many related solves in parallel and extract features or summary statistics on the device, avoiding the memory and I/O cost of storing full trajectories. The package also includes numerically hardened single-precision timekeeping and summary accumulation paths for long ensemble workflows, with the tradeoffs documented in the numerical-accuracy guide.
+clODE solves ensembles of ordinary differential equations on OpenCL CPUs and GPUs. Sweep parameters or initial conditions from Python and measure the dynamics on the device. For example, you can map oscillation periods without storing every trajectory, then simulate selected cases for inspection.
 
-clODE is particularly useful when you want to:
-
-- sweep parameters across a dense grid and study ensemble behavior rather than individual trajectories
-- compute periods, extrema, event counts, or event timestamps without storing all time samples
-- leverage OpenCL for high throughput while keeping model authoring in Python
-
-The package supports:
-
-- models defined as typed Python RHS functions, OpenCL source files, or XPP files
-- deterministic and stochastic ODE systems
-- on-device feature and event extraction through stateful observers
-- explicit OpenCL device inspection and single-device runtime selection from Python
+Define a model in typed Python, OpenCL C or a [supported subset of XPP](https://patrickfletcher.github.io/clODE/xpp_files/). Choose a final state, sampled trajectories or on-device summaries and events. Each simulator uses one device.
 
 ## Installation
 
-These examples use **clODE 0.10** and require Python 3.11 or newer. Check [PyPI](https://pypi.org/project/clode/#history) for a 0.10 release. If none is listed yet, [install from a source checkout](https://patrickfletcher.github.io/clODE/install/#install-from-a-source-checkout). Otherwise, install the latest 0.10.x release in a virtual environment.
+For clODE 0.10, use Python 3.11 or later and an [OpenCL runtime](https://patrickfletcher.github.io/clODE/install/#choose-an-opencl-runtime) for your device. In a virtual environment, run
 
 ```bash
 python -m pip install "clode~=0.10.0"
 python -m pip check
 ```
 
-You also need an [OpenCL runtime](https://patrickfletcher.github.io/clODE/install/#choose-an-opencl-runtime) for your CPU or GPU. Users of 0.8 or 0.9 should read the [migration notes](https://github.com/patrickfletcher/clODE/blob/main/CHANGELOG.md#migrating-from-08-or-09) before upgrading.
+Upgrading from 0.8 or 0.9? Read the [migration notes](https://github.com/patrickfletcher/clODE/blob/main/CHANGELOG.md#migrating-from-08-or-09) first.
 
-## Quick Start
+## Quick start
 
-Save this example as a Python file and run it so clODE can read the source of the right-hand side function. It computes the mean `x` for four Van der Pol oscillators with different damping parameters, without storing trajectories.
+Save this as a Python file so clODE can read the source of the model function. The default observer computes the time mean of `x` for four Van der Pol oscillators without saving trajectories.
 
 ```python
 from typing import List
@@ -66,43 +55,17 @@ simulator = clode.FeatureSimulator(
 
 simulator.set_ensemble(parameters={"mu": np.array([0.01, 0.5, 2.0, 4.0])})
 summary = simulator.features()
+print(simulator.get_status())
 print(summary.get_var_mean("x"))
 ```
 
-For a step-by-step walkthrough, richer event observers, and multiple workflow examples, see [Getting started](https://patrickfletcher.github.io/clODE/getting_started/) and [Feature extraction](https://patrickfletcher.github.io/clODE/feature_extraction/).
+Check that each status is `clode.SolverStatus.COMPLETED` before comparing the means. All four values include the initial transient.
 
-## Documentation
+## Explore further
 
-Start with [Installation](https://patrickfletcher.github.io/clODE/install/) to set up your OpenCL runtime, then [Getting started](https://patrickfletcher.github.io/clODE/getting_started/) for your first end-to-end example.
+- [Run your first ensemble](https://patrickfletcher.github.io/clODE/getting_started/) and [define a model](https://patrickfletcher.github.io/clODE/specifying_odes/).
+- [Measure events](https://patrickfletcher.github.io/clODE/feature_extraction/), [inspect trajectories](https://patrickfletcher.github.io/clODE/trajectory_simulation/) or [simulate stochastic systems](https://patrickfletcher.github.io/clODE/Ornstein-Uhlenbeck_process/).
+- Check [continuation and diagnostics](https://patrickfletcher.github.io/clODE/continuation/) and [numerical accuracy](https://patrickfletcher.github.io/clODE/numerical_accuracy/).
+- Browse [examples](https://patrickfletcher.github.io/clODE/examples/) and the [API reference](https://patrickfletcher.github.io/clODE/api_reference/).
 
-Workflow guides:
-
-- [Feature extraction](https://patrickfletcher.github.io/clODE/feature_extraction/) — compute periods, extrema, and event data without storing trajectories
-- [Trajectory simulation](https://patrickfletcher.github.io/clODE/trajectory_simulation/) — store time samples for plotting and inspection
-- [Continuation and repeated runs](https://patrickfletcher.github.io/clODE/continuation/) — default continued solves, explicit resets, and split-window behavior
-- [Specifying ODE systems](https://patrickfletcher.github.io/clODE/specifying_odes/) — Python, OpenCL, and XPP model definition
-- [Stochastic simulation](https://patrickfletcher.github.io/clODE/Ornstein-Uhlenbeck_process/) — add Wiener-process terms
-
-Reference and examples:
-
-- [API reference](https://patrickfletcher.github.io/clODE/api_reference/)
-- [Examples](https://patrickfletcher.github.io/clODE/examples/)
-- [Numerical accuracy](https://patrickfletcher.github.io/clODE/numerical_accuracy/)
-- [Performance notes](https://patrickfletcher.github.io/clODE/performance_notes/)
-- [Full docs](https://patrickfletcher.github.io/clODE/)
-
-## Repository Layout
-
-- `clode/` — maintained Python package source.
-- `docs/` — MkDocs documentation.
-- `examples/` — runnable workflow examples.
-- `test/` — regression suite, including `core_numerics/` for the release gate.
-- `paper/` — software paper source.
-
-## Contributing
-
-See [CONTRIBUTING.md](https://github.com/patrickfletcher/clODE/blob/main/CONTRIBUTING.md) for local setup, test bundles, docs commands, and contributor expectations. The package uses a release gate over `test/core_numerics/`, an extended test suite, and automated CI for reproducibility.
-
-## License
-
-clODE is distributed under the MIT License. See [LICENSE](https://patrickfletcher.github.io/clODE/LICENSE/).
+See [Contributing](https://github.com/patrickfletcher/clODE/blob/main/CONTRIBUTING.md) for development and testing. clODE is distributed under the [MIT License](https://patrickfletcher.github.io/clODE/LICENSE/).

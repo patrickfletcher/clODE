@@ -154,7 +154,7 @@ For example, take $x'=-a x$ and a trial of width $h$. For BS23 the difference be
 
 Run the example from a source checkout:
 
-```python
+```bash
 python examples/single_precision_accuracy.py
 ```
 

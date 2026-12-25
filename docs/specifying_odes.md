@@ -1,12 +1,10 @@
-# Specifying ODEs
+# Define an ODE model
 
-clODE supports many common use cases for specifying systems of ordinary
-differential equations (ODEs). This document outlines the various ways to
-specify ODEs in clODE.
+Use a typed Python function (`rhs_equation=`), an OpenCL C file (`src_file=`) or [an XPP file](xpp_files.md). Supply variables and parameters in the same order as the model reads them. Write a derivative for every state variable.
 
 ## OpenCL
 
-The ODE system can be specified directly as an OpenCL C-languange function, with the following signature:
+Define `getRHS` in your source file. When loading raw OpenCL, pass auxiliary names in the order in which the function writes them.
 
 ``` c
 void getRHS(const realtype t,
@@ -19,20 +17,9 @@ void getRHS(const realtype t,
 
 ## Python
 
-To support conversion to OpenCL, an ODE system specified as a python function
-must be **fully typed**, with the following signature:
+Save your model in a Python file so the converter can read its source. Annotate the arguments, return type and local variables as in [Getting Started](getting_started.md). The solver passes time, state, parameters, derivatives, auxiliary values and noise in that order.
 
-```python
-def getRHS(float t,
-           list[float] variables,
-           list[float] parameters,
-           list[float] derivatives,
-           list[float] aux,
-           list[float] weiner) -> None
-```
-
-Python-authored IVPs can also be used directly with Scipy's `solve_ivp` through
-`InitialValueProblem`:
+You can also call a Python-defined `InitialValueProblem` from SciPy. This example requires SciPy in your environment.
 
 ```python
 from scipy.integrate import solve_ivp
@@ -68,17 +55,10 @@ the IVP's declared parameter order.
 
 ## Arithmetic operations
 
-clODE supports the following arithmetic operations:
+Use `+`, `-`, `*`, `/` and `**` in expressions. Use `fmod(x, y)` for a floating-point remainder. The converter emits OpenCL `%` for Python `%`, which requires integer operands.
 
-- Addition: `+`
-- Subtraction: `-`
-- Multiplication: `*`
-- Division: `/`
-- Exponentiation: `**`
-- Modulo: `%`
-
-```py run
-from clode import OpenCLConverter
+```py run source
+from clode import OpenCLConverter, fmod
 
 def get_rhs(t: float,
             variables: list[float],
@@ -88,31 +68,23 @@ def get_rhs(t: float,
             wiener: list[float]) -> None:
     x: float = variables[0]
     y: float = variables[1]
-    
+
     derivatives[0] = x + y
     derivatives[1] = x - y
-    aux[1] = x * y
-    aux[2] = x / y
-    aux[3] = x ** 3
-    aux[4] = x % y
-    
+    aux[0] = x * y
+    aux[1] = x / y
+    aux[2] = x ** 3
+    aux[3] = fmod(x, y)
+
 converter = OpenCLConverter()
 print(converter.convert_to_opencl(get_rhs))
 ```
 
-Note that the exponent operator `x ** y` is implicitly
-converted to `x * ... * x` for integer exponents if x < 5.
-If x >= 5, the exponent operator is converted to the
-`pown` function.
-If the exponent is a float, the `pow` function is used.
+The converter simplifies integer literal exponents from 0 through 4. Other integer exponents use `pown`. Floating-point exponents use `pow`. Inspect the generated source when the base can be negative.
 
 ## Using builtins (sin, exp, etc.)
 
-Certain builtin functions are available in clODE.
-By convention, the floating point versions of
-these functions are used.
-
-The functions trigonometric currently available are:
+Use supported function names directly in the model. For example, import `exp` from `clode`. The following tables list common functions.
 
 | Sine   | Cosine | Tangent | Other    |
 |--------|--------|---------|----------|
@@ -139,13 +111,9 @@ Additionally, the following functions are supported:
 |                           |              |                      | erf           |
 |                           |              |                      | erfc          |
 
-You can change between int and float numbers by using
-the Python builtins `int()` and `float()`.
+Use `int()` and `float()` to convert numeric types.
 
-**Note:** You can import arithmetic functions from
-math, numpy or clode.
-
-```py run
+```py run source
 from clode import OpenCLConverter, exp
 
 def get_rhs(
@@ -162,7 +130,7 @@ def get_rhs(
 
     derivatives[0] = (x - y) / exp(y)
     derivatives[1] = -x ** p1
-    
+
 
 converter = OpenCLConverter()
 print(converter.convert_to_opencl(get_rhs))
@@ -170,11 +138,9 @@ print(converter.convert_to_opencl(get_rhs))
 
 ## Specifying helper functions
 
-It is possible to specify helper functions in Python and call them from the
-main ODE function. This can be useful for breaking up complex ODEs into
-smaller, more manageable pieces.
+Define a repeated calculation once and pass the helper to the model converter.
 
-```py run
+```py run source
 from clode import OpenCLConverter
 
 def helper_function(x: float, y: float) -> float:
@@ -188,22 +154,21 @@ def get_rhs(t: float,
             wiener: list[float]) -> None:
     x: float = variables[0]
     y: float = variables[1]
-    
+
     derivatives[0] = helper_function(x, y)
+    derivatives[1] = 0.0
 
 converter = OpenCLConverter()
 converter.convert_to_opencl(helper_function)
 print(converter.convert_to_opencl(get_rhs))
 ```
 
-To load a helper function into the OpenCL program, you must use
-the list argument `supplementary_equations` in the Simulator initializers.
-
-Note: The functions must be specified in the order that they are used.
-clODE will not automatically resolve dependencies between functions.
+Supply helpers in dependency order, with each helper before any function that calls it.
 
 ```python
-simulator = TrajectorySimulator(
+import clode
+
+simulator = clode.TrajectorySimulator(
     rhs_equation=get_rhs,
     variables={"x": 0.0, "y": 2.0},
     parameters={"a": 1.0},

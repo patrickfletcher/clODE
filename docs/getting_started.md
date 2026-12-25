@@ -2,58 +2,15 @@
 
 These examples use the **clODE 0.10 API**. Check the [installation guide](install.md) before running them. For clODE 0.9.0, use the [0.9 getting started guide](https://github.com/patrickfletcher/clODE/blob/dac4d033ce2495d82de7a23e1c694cf0d7886641/docs/getting_started.md).
 
-## Basic concepts
+## Compare four Van der Pol oscillators
 
-clODE solves ensembles of ordinary differential equations (ODEs) using OpenCL.
-The main user-facing classes are:
-
-- `Simulator`: advance an ensemble and keep only the final state.
-- `FeatureSimulator`: compute trajectory features on the fly through a stateful observer, without storing the full trajectory.
-- `TrajectorySimulator`: store full trajectories for later inspection or plotting.
-
-The main workflow is:
-
-1. define an ODE as a fully typed Python function or load a `.cl` or `.xpp` source file
-2. construct a simulator with default variables and parameters
-3. broadcast an ensemble with `set_ensemble(...)`
-4. run `transient()`, `features()`, or `trajectory()`
-
-Repeated runs with the default `update_x0=True` continue both state and the nominal
-time window. See [continuation.md](continuation.md) when you want to reset the
-timebase, branch from a saved state, or inspect the difference between
-`get_tspan()` and `get_final_time()`.
-
-## Example: Van der Pol summaries without stored trajectories
-
-[The Van der Pol oscillator](https://en.wikipedia.org/wiki/Van_der_Pol_oscillator) is
+How large does `x` get for each of four damping parameters? The Van der Pol oscillator has two state variables and one parameter.
 
 $$
 \dot{x} = y, \qquad \dot{y} = \mu (1 - x^2) y - x
 $$
 
-In clODE, a Python RHS must be fully typed and must use the OpenCL-converter signature shown below.
-
-```python
-from typing import List
-
-
-def van_der_pol(
-    t: float,
-    variables: List[float],
-    parameters: List[float],
-    derivatives: List[float],
-    aux: List[float],
-    wiener: List[float],
-) -> None:
-    x: float = variables[0]
-    y: float = variables[1]
-    mu: float = parameters[0]
-
-    derivatives[0] = y
-    derivatives[1] = mu * (1.0 - x * x) * y - x
-```
-
-The first example below uses the default summary observer to measure one simple readout across an ensemble of `mu` values without storing full trajectories. Richer event observers for periods, threshold crossings, and extrema are covered in [feature_extraction.md](feature_extraction.md).
+Save the following block as a Python file and run it. clODE reads the source of the typed model function. The order of the keys in `variables` and `parameters` matches the indices in the function.
 
 ```python
 from typing import List
@@ -78,7 +35,7 @@ def van_der_pol(
     derivatives[1] = mu * (1.0 - x * x) * y - x
 
 
-t_span = (0.0, 1000.0)
+t_span = (0.0, 200.0)
 mu_values = np.array([0.01, 0.5, 2.0, 4.0])
 
 integrator = clode.FeatureSimulator(
@@ -90,56 +47,45 @@ integrator = clode.FeatureSimulator(
 
 integrator.set_ensemble(parameters={"mu": mu_values})
 summary_output = integrator.features()
+print(integrator.runtime_description)
+print(integrator.get_status())
+print(integrator.get_final_time())
 print(summary_output.get_var_max("x"))
 ```
 
-Because `FeatureSimulator` defaults to `Observer.summary`, this is the lightest-weight way to compute means, minima, and maxima on the device. When you want periods, threshold events, or local maxima, continue to [feature_extraction.md](feature_extraction.md).
+Expect four results in `mu_values` order. Check that each status equals `clode.SolverStatus.COMPLETED` and inspect the times reached. A successful solve can still need a [smaller step](numerical_accuracy.md). The summary includes the initial transient and reports the largest sampled value of `x`.
+
+For an oscillation period, choose an [event observer](feature_extraction.md#which-observer-should-i-use). If you need only the final state, use `clode.Simulator` with `transient()` and `get_final_state()`.
+
+## Ensemble inputs and layout
+
+Use `set_ensemble` with named initial values or parameters. Scalars apply to every member. Arrays within a mapping share a shape. For a parameter grid, the last axis varies fastest. Matching named grids let you use the same indices for [inputs, summaries and diagnostics](continuation.md#match-diagnostics-to-a-parameter-grid).
+
+You can also supply a matrix with one member per row and one column per variable or parameter in declaration order. Use `set_repeat_ensemble(n)` for [repeated stochastic realizations](Ornstein-Uhlenbeck_process.md).
 
 ## Trajectories
 
-Use `TrajectorySimulator` when you want time-series samples rather than observer reductions.
+To inspect the same **initial window**, append this block to your file. It creates a separate simulation from the original inputs. Plotting requires Matplotlib.
 
 ```python
-import clode
 import matplotlib.pyplot as plt
-import numpy as np
 
-
-trajectory_simulator = clode.TrajectorySimulator(
+tracer = clode.TrajectorySimulator(
     rhs_equation=van_der_pol,
     variables={"x": 1.0, "y": 1.0},
     parameters={"mu": 0.1},
     t_span=t_span,
+    max_store=50_000,
 )
-
-trajectory_simulator.set_ensemble(parameters={"mu": mu_values})
-trajectory_simulator.transient()
-trajectories = trajectory_simulator.trajectory()
-
-for trajectory in trajectories:
-    plt.plot(trajectory.t, trajectory.x["x"])
-
-plt.xlabel("time")
+tracer.set_ensemble(parameters={"mu": mu_values})
+traces = tracer.trajectory()
+print(tracer.get_status())
+for mu, trace in zip(mu_values, traces):
+    plt.plot(trace.t, trace.x["x"], label=f"mu = {mu}")
+plt.xlabel("Time")
 plt.ylabel("x")
+plt.legend()
 plt.show()
 ```
 
-Each `TrajectoryOutput` exposes:
-
-- `t`: time samples
-- `x`: structured array of state variables
-- `dx`: structured array of derivatives
-- `aux`: structured array of auxiliary variables when present
-
-A second `trajectory()` call with the default `update_x0=True` advances to the next window instead of rerunning the same one. See [continuation.md](continuation.md) when you want that handoff to be explicit.
-
-## Ensemble inputs and layout
-
-`set_ensemble(...)` accepts either:
-
-- a mapping from variable or parameter names to scalars or one-dimensional arrays
-- a full two-dimensional NumPy array with shape `(ensemble_size, num_variables)` or `(ensemble_size, num_parameters)`
-
-clODE accepts these arrays directly, so most workflows do not need to think about storage details beyond the shapes above.
-
-For more on RHS definitions, XPP conversion, auxiliary variables, and stochastic terms, see [specifying_odes.md](specifying_odes.md) and [api_reference.md](api_reference.md).
+[Check storage limits](trajectory_simulation.md) before interpreting the end of a trace. Another `trajectory()` call on this simulator [continues from each attained state and time](continuation.md) by default.

@@ -1,6 +1,6 @@
 # Continuation and repeated runs
 
-Repeated calls on the same simulator are stateful. With the default `update_x0=True`, clODE treats each new solve as the next chunk of the same run: it promotes the previous final state to the next initial state, advances the hidden solver timebase from the attained final times, and shifts the public `t_span` forward by one nominal duration.
+With the default `update_x0=True`, the next solve starts at each member’s previous final state and attained time. **Each member gets another full requested duration**, even if it stopped early.
 
 ## What continues automatically
 
@@ -11,7 +11,7 @@ By default, repeated calls preserve and advance solver-side state:
 - RNG state is preserved
 - `FeatureSimulator` also preserves persistent observer state unless you explicitly reinitialize it
 
-If you pass `update_x0=False`, clODE still runs the requested window, but it does not perform that default state-and-time handoff afterward.
+Passing `update_x0=False` skips the state and time handoff. The controller, random stream and observer can still advance. Use a fresh simulator and the same inputs and seed for a replay.
 
 ## Requested window versus attained time
 
@@ -20,7 +20,9 @@ Two public time views are intentionally different:
 - `get_tspan()` returns the nominal requested window stored on the simulator
 - `get_final_time()` returns the attained absolute final time for each ensemble member from the last solve
 
-They can differ after fixed-step overshoot, early termination, or diverged ensemble timing. In normal continued solves, clODE keeps using the attained per-item times internally even though `get_tspan()` still reports only the nominal window you requested.
+Suppose the first window is [0, 10]. One member stops at time 6 and another reaches 10. The next nominal window is [10, 20]. Without further stops or overshoot, a second call takes those members to **16 and 20**. To compare all members at time 10, inspect their status and attained times before continuing.
+
+`set_ensemble(...)` resubmits problem data and resets the clocks to the nominal start. If you change a parameter at time 10, make sure each participating member has reached the switch time under the previous conditions. Otherwise you can skip part of a forced experiment.
 
 ## Adaptive step limits
 
@@ -79,21 +81,32 @@ Apply only one of those helpers when that is the behavior you want.
 
 ## Trajectory windows
 
-`TrajectorySimulator.trajectory()` returns only the samples from the current window. If you split a long run into multiple windows, concatenate the returned `TrajectoryOutput` objects on the host and drop the duplicated boundary sample from later windows when needed.
+Each [trajectory](trajectory_simulation.md) starts with the current initial sample. Join each member's windows separately. Drop the first sample of the next window only if the previous trace already includes that boundary. A final step between scheduled outputs can leave the old trace short of its endpoint.
+
+Every call restarts the `nout` counter. With `nout=3`, eight fixed steps save steps 0, 3 and 6. Two calls of four steps each save 0, 3 and then 4, 7. Align splits to the sampling stride if you need the same samples. Adaptive methods may also take different steps near a window boundary.
 
 ## Feature windows and observer state
 
-Repeated `features()` calls continue persistent observer state by default, which is what you want when multiple windows should behave like one long observation window.
+Each `features()` call normally extends the observation. Use `initialize_observer=True` to begin a new observation on the current state. Normalized detectors then repeat their warmup.
 
-When you want a fresh observer pass on the current state instead, rerun the observer initialization path with `initialize_observer=True` or start from a fresh simulator configuration.
+An event stop applies to the call in which it occurs. A later call can advance that member again. Check [counts and measurement validity](observers.md#missing-measurements) before extending the window.
 
 ## Solver diagnostics after a run
 
-- `get_status()` returns the solver-owned stop reason
+- `get_status()` returns the stop reason for each member (see below)
 - `get_final_time()` returns the attained time
 - `get_step_count()` returns accepted step counts
 - `get_last_accepted_dt()` returns the width of the last accepted step
 - `get_dt()` returns the continuation step size currently stored on the device
+
+| `clode.SolverStatus` | What happened |
+| --- | --- |
+| `COMPLETED` | Reached or passed the requested duration. This takes precedence over an event on the last step. |
+| `TERMINAL_EVENT_REACHED` | The observer reached its event count before the window ended. |
+| `MAX_STEPS_REACHED` | The step budget ran out. |
+| `OUTPUT_CAPACITY_REACHED` | Trajectory storage filled before the end. |
+| `NO_PROGRESS` | The window or a step could not advance time in the chosen precision. |
+| `STEPPER_FAILED` | The stepper could not accept a trial. See [adaptive step limits](#adaptive-step-limits). |
 
 For adaptive steppers, `get_dt()` preserves the controller's proposal even when the current window has ended. It can exceed the last accepted width or the duration of the next window. The next solve applies its own time limit before evaluating the first trial.
 

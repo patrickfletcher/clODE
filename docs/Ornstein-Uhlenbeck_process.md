@@ -1,25 +1,22 @@
 # Stochastic simulations
 
-Stochastic simulations are supported via the Euler-Maruyama method. Random normal variables $W_t\sim N(0, dt)$ can be included in the vector field function, and each simulation instance will have an independent stream of random variables.
+The stochastic Euler stepper implements Euler–Maruyama. Consider the Ornstein–Uhlenbeck process with unit relaxation rate.
 
-As an example, consider the [Ornstein-Uhlenbeck process](https://en.wikipedia.org/wiki/Ornstein-Uhlenbeck_process) with $\theta = 1$:
+$$
+dX_t = (\mu-X_t)\,dt + \sigma\,dW_t
+$$
 
-$$ dx_t = (\mu - x_t)dt + \sigma W_t $$
+For a step of width $h$, the Wiener increment has mean zero and variance $h$. clODE supplies `wiener[0]` as a standard normal draw divided by $\sqrt{h}$. Multiplying the derivative by $h$ gives the desired random increment. Include the noise coefficient once in the model.
 
-To implement this system, we heuristically write it in Langevin form:
+The continuous process has stationary mean $\mu$ and variance $\sigma^2/2$. Compare those values with the ensemble after a long integration.
 
-$$ \frac{dx}{dt} = \mu - x + \sigma\eta(t)$$
-
-where $\eta(t)$ represents white noise. When $\sigma=0$, the system is a first-order ODE with steady state x=$\mu$. Increasing $\sigma$ produces solutions with a steady state distribution $x\sim N(\mu, \frac{\sigma^2}{2})$.
-
-```py run
+```py run source
 import numpy as np
 import matplotlib.pyplot as plt
 import clode
 from typing import List
 
 
-# Define the Wiener_process
 def wiener_process(
         t: float,
         y: List[float],
@@ -31,15 +28,15 @@ def wiener_process(
     x: float = y[0]
     mu: float = p[0]
     sigma: float = p[1]
-    weiner_variable: float = wiener[0]
-    dx: float = mu - x + sigma * weiner_variable
+    noise: float = wiener[0]
+    dx: float = mu - x + sigma * noise
     dy[0] = dx
 
 
 variables = {"x": 0.0}
 parameters = {"mu": 1.0, "sigma": 0.5}
 
-t_span = (0.0, 1000.0)
+t_span = (0.0, 20.0)
 
 integrator = clode.Simulator(
     rhs_equation=wiener_process,
@@ -52,12 +49,10 @@ integrator = clode.Simulator(
     dt=0.001,
 )
 
-# set up the ensemble of Wiener processes with identical parameters and initial conditions
-# Any parameters or initial conditions that are not specified will be set to the default values
-nPts = 8192
-integrator.set_repeat_ensemble(nPts)
-
+integrator.set_repeat_ensemble(8192)
+integrator.seed_rng(42)
 integrator.transient()
+assert np.all(integrator.get_status() == clode.SolverStatus.COMPLETED)
 
 XF = integrator.get_final_state()
 
@@ -70,12 +65,4 @@ print(f"simulation variance: {np.var(XF) :0.5}")
 print(f"expected variance: {parameters['sigma'] ** 2 / 2 :0.5}")
 ```
 
-Output:
-
-```bash
-mean xf: 1.0041
-simulation variance: 0.12629
-expected variance: 0.125
-```
-
-[//]: # (![Result]&#40;Ornstein-Uhlenbeck_process.png&#41;)
+For these parameters the reference mean is 1 and the variance is 0.125. A finite ensemble has sampling error, and the step size introduces discretization error. Compare several seeds or refine the step before interpreting a discrepancy. A fixed seed helps repeat a run on the same setup. See [continuation](continuation.md#what-continues-automatically) for how the stream advances.

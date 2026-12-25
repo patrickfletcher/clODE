@@ -46,6 +46,7 @@ Group by the question a change should answer. Items here are options. Keep prior
 
 - [ ] Expand exact solutions, convergence and device-backed precision checks. Keep isolated signal fixtures where they disambiguate a detector.
 - [ ] Check test selection, weak assertions and duplication. Include executor coverage, build invalidation, observer storage and compiled stepper behavior.
+- [ ] Repair or retire [the sine example](../examples/observe_sine_curve.py). The absolute Schmitt detector rejects its slope thresholds. Before recommending it, choose explicit levels and check both transitions against the analytic signal. Align the [square sweep](../examples/spike_counting.py) with the [grid and validity checks](../docs/spike_counting.md).
 - [ ] Identify installation friction and remaining compatibility clutter in guides. Connect chosen examples to numerical checks and [reproducible comparisons](reference/joss_audit.md).
 - [ ] Verify source-distribution test usability, release guidance and citation metadata before making downstream claims.
 

@@ -1,54 +1,24 @@
-# Performance notes
+# Measure ensemble performance
 
-clODE is designed for large ensembles of independent ODE solves and for workflows where feature extraction can stay on the device instead of storing full trajectories. This page is intentionally conservative: it documents what can be reproduced from the repository today without turning incomplete benchmark work into headline claims.
-
-This page is about throughput. For reproducible demonstrations of single-precision numerical error accumulation and the current mitigation tradeoffs, see [numerical_accuracy.md](numerical_accuracy.md).
-
-## Current status
-
-- Formal cross-package benchmark claims are still in progress.
-- The repository already includes scripts that let you compare clODE configurations and visible OpenCL devices on your own hardware.
-- Results depend strongly on the OpenCL runtime, device, precision, stepper, observer mode, ensemble size, and whether trajectories or only final states/features are stored.
+Choose a scientific result first. For a period map, time the work to obtain **valid period estimates** at a stated accuracy. Count failures and cells with too few events separately. A transient benchmark answers a different question.
 
 ## Reproducible scripts in the repository
 
-- `examples/dump_opencl_info.py`: record the OpenCL platforms and devices visible to clODE before running any comparison.
-- `examples/dump_device_performance.py`: run a Lorenz-system transient benchmark across visible devices using single-precision RK4 and report min, median, and max times across repeated runs.
-- `examples/single_precision_accuracy.py`: reproduce the float32 mean-accumulation and time-accumulation demonstrations discussed in the numerical-accuracy docs.
-
-When publishing or sharing a result, record the exact script, any local edits, and the commit you ran.
+- [List devices](https://github.com/patrickfletcher/clODE/blob/main/examples/dump_opencl_info.py) before comparing runs.
+- [Time a Lorenz ensemble](https://github.com/patrickfletcher/clODE/blob/main/examples/dump_device_performance.py) across devices using single-precision RK4. This measures transient solves.
+- [Check numerical accuracy](numerical_accuracy.md) before interpreting a speed difference.
 
 ## What to report with a benchmark
 
-At minimum, include:
-
-- operating system
-- Python version
-- clODE version or commit
-- PyOpenCL version
-- OpenCL platform, device, and driver/runtime details
-- model and model size
-- stepper and precision
-- `dt`, tolerances, and `t_span`
-- observer mode or trajectory-storage mode
-- ensemble size and repetition count
-
-Without this context, comparisons are usually not meaningful.
+| Record | Include |
+| --- | --- |
+| Environment | Script and revision, OS, Python, clODE, PyOpenCL, platform, device, driver and precision |
+| Workload | Model size, ensemble shape, inputs, seed if applicable, transient, observation interval, stepper, step settings and tolerances |
+| Output | Observer, event rule, retention, sampling stride, memory and data transferred |
+| Result | Achieved error, completion and failure counts, number of usable measurements, repetitions, median time and spread |
 
 ## Practical guidance
 
-- Warm up the target device before timing repeated runs.
-- Compare like with like: same model, same precision, same stepper, same output mode.
-- Treat transient-only, feature-extraction, and full-trajectory workloads as different performance regimes.
-- Treat observer mode and `max_event_timestamps` as part of the workload definition. Event-driven observers such as `normalized_schmitt_trigger`, `normalized_neighborhood_return`, and `local_max` maintain more persistent per-instance state than `summary`, and retained event timestamps scale linearly with `max_event_timestamps`.
-- If you only need summary features, keep event timestamp retention small and prefer the lightest observer that answers the question.
-- Prefer median timing across repeated runs over a single best-case measurement.
-- Record whether the runtime is CPU-backed, GPU-backed, or PoCL-backed.
+Measure initial compilation and setup separately from warmed runs. Include transfers and any host processing in end-to-end timing. Keep inputs and observation windows fixed. [Repeated calls](continuation.md) normally advance the experiment, which can change the cost and result.
 
-## What is still missing
-
-- a stable benchmark matrix that covers transient, feature, and trajectory workloads
-- cross-package comparisons presented with enough methodology to survive review
-- benchmark plots and narratives suitable for the paper and package landing pages
-
-For now, use this page as a reproducibility note and use the example scripts as the supported starting point for local performance investigations.
+Compare on-device summaries with a saved trajectory only when both measure the same quantity. Check identical detection and interpolation rules, particularly when the trace omits accepted steps. For event detectors, retained records include state and auxiliary coordinates, so memory grows with both model size and `max_event_timestamps`.

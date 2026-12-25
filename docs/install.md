@@ -15,7 +15,7 @@ On Windows, use `.\.venv\Scripts\Activate.ps1` in PowerShell instead of `source 
 
 ## Install from PyPI
 
-Check [published versions](https://pypi.org/project/clode/#history). If 0.10 is not listed yet, use the [source checkout](#install-from-a-source-checkout) below. Otherwise, install the latest 0.10.x release in your environment.
+Install the latest compatible [0.10 release](https://pypi.org/project/clode/) in the active environment.
 
 ```bash
 python -m pip install "clode~=0.10.0"
@@ -56,7 +56,7 @@ python -I -c "import clode; print(clode.__version__); clode.print_opencl()"
 ```
 
 Check that the expected CPU or GPU appears before running the [first simulation](getting_started.md).
-Use the platform and device IDs reported by clODE; their order can differ from `clinfo -l`.
+Use [the device IDs reported by clODE](querying_opencl.md#ordering-note).
 
 To check driver versions, run the following in Python.
 

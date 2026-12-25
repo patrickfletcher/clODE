@@ -1,39 +1,44 @@
 # API Reference
 
-This page is a curated reference for the main public Python surfaces. For workflows and examples, start with the guides elsewhere in the docs.
+Start with [Getting Started](getting_started.md) for a complete solve. Use this page to look up the public Python types.
 
 ## Simulators
 
 ::: clode.Simulator
-    :members:
-    :show-inheritance:
-    :exclude-members: __weakref__
 
 ::: clode.FeatureSimulator
-    :members:
-    :show-inheritance:
-    :exclude-members: __weakref__
 
 ::: clode.TrajectorySimulator
-    :members:
-    :show-inheritance:
-    :exclude-members: __weakref__
 
 ## Results and Configuration
 
 ::: clode.ObserverOutput
-    :members:
-    :exclude-members: __weakref__
 
 ::: clode.TrajectoryOutput
-    :members:
-    :exclude-members: __weakref__
 
 ::: clode.Stepper
 
 ::: clode.SolverParams
 
 ::: clode.Observer
+
+::: clode.SolverStatus
+
+## Observer configuration
+
+See [feature extraction](feature_extraction.md) for choosing and configuring a detector and [observers](observers.md) for event definitions.
+
+::: clode.SummaryObserverSelection
+
+::: clode.ThresholdCrossingConfig
+
+::: clode.EventDirection
+
+::: clode.SchmittTriggerConfig
+
+::: clode.LocalMaximumConfig
+
+::: clode.NeighborhoodReturnConfig
 
 ::: clode.ObserverParams
 
@@ -46,6 +51,10 @@ This page is a curated reference for the main public Python surfaces. For workfl
 ::: clode.configure_logging
 
 ::: clode.get_logger
+
+::: clode.CLDeviceType
+
+::: clode.CLVendor
 
 ::: clode.DeviceInfo
 

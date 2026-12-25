@@ -1,12 +1,14 @@
-# Spike counting simulation example
+# Count voltage peaks across a parameter grid
 
-Bursting in excitable cells is the grouping of fast spikes into clusters, or bursts. It arises when the fast spiking dynamics are modulated by one or more slower variables. This example shows *pseudo-plateau bursting* in a simple model similar to a foundational model of pancreatic beta cells due to Teresa Chay and Joel Keizer. The model has two fast variables, voltage ($v$) and delayed-rectifier potassium channel activation ($n$), and one "slow" variable, calcium concentration ($c$). Here, $c$ is not much slower $n$, which is important for the pseudo-plateau bursting mechanism.
+Which combinations of calcium conductance ($g_{Ca}$) and calcium pump rate ($k_{PMCA}$) produce bursts with several voltage peaks? This example uses a model of pseudo-plateau bursting related to the Chay–Keizer beta-cell model. Its three variables are voltage $v$, potassium channel activation $n$ and calcium concentration $c$.
 
-When studying bursting, numerical simulations can be used to observe the transitions from spiking to increasingly long bursts via *spike-adding bifurcations*. Here we show how the number of spikes per burst varies as a function of two parameters, the voltage-dependent calcium channel conductance ($g_{Ca}$) and the plasma membrane calcium ATPase pump rate ($k_{PMCA}$).
+The [normalized Schmitt observer](observers.md#how-detection-works) uses two voltage levels to identify bursts. We plot the **largest number of voltage maxima between successive up transitions**. Each complete interval includes the down phase. This count depends on the detector, integration step and observation window.
 
-The following script runs the two-parameter sweep using the clODE FeatureSimulator to generate a *spike counting diagram*, as well as some trajectories of interest using the TrajectorySimulator.
+## Measure the ensemble
 
-```py run
+The first solve discards a transient. The detector then estimates its levels from a warmup and measures up to 50 up transitions per member. The separate trajectory solve illustrates the voltage at four selected parameter pairs. The [runtime notes](install.md#known-runtime-issues) describe devices with known limitations for this workload.
+
+```py run source
 import matplotlib.pyplot as plt
 import numpy as np
 from typing import List
@@ -14,12 +16,14 @@ from typing import List
 import clode
 from clode import exp
 
-def get_rhs(t: float,
-            x: List[float],
-            p: List[float],
-            dx: List[float],
-            aux: List[float],   
-            w: List[float]) -> None:    
+def get_rhs(
+    t: float,
+    x: List[float],
+    p: List[float],
+    dx: List[float],
+    aux: List[float],
+    w: List[float],
+) -> None:
     v: float = x[0]
     n: float = x[1]
     c: float = x[2]
@@ -40,7 +44,7 @@ def get_rhs(t: float,
     vn: float = -16.0
     sn: float = 5.0
     taun: float = 20.0
-    
+
     minf: float = 1.0/(1.0 + exp((vm - v)/sm))
     ninf: float = 1.0/(1.0 + exp((vn - v)/sn))
     omega: float = c**2/(c**2 + kd**2)
@@ -57,7 +61,7 @@ variables = {"v": -50.0, "n": 0.01, "c": 0.12}
 parameters = {"gca": 1200.0, "gkca": 750.0, "kpmca": 0.1}
 
 # set up the solver
-t_span=(0.0, 30000.0)
+t_span = (0.0, 30000.0)
 integrator = clode.FeatureSimulator(
     rhs_equation=get_rhs,
     variables=variables,
@@ -69,95 +73,92 @@ integrator = clode.FeatureSimulator(
     dtmax=1.0,
     abstol=1e-6,
     reltol=1e-5,
-    event_var="v",
-    feature_var="v",
     observer=clode.Observer.normalized_schmitt_trigger,
-    observer_x_up_thresh=0.5,
-    observer_x_down_thresh=0.05,
-    observer_min_x_amp=1.0,
-    observer_min_imi=0.0,
-    observer_max_event_count=50,
+    observer_configuration=clode.SchmittTriggerConfig(
+        event_var="v",
+        feature_var="v",
+        x_up_threshold=0.5,
+        x_down_threshold=0.05,
+        min_amp=1.0,
+        max_event_count=50,
+    ),
 )
-print(f"Using {integrator.runtime_description}")
+print(integrator.runtime_description)
 
-# set up the ensemble of systems
-nx = 96
-ny = 96
-nPts = nx * ny
+nx, ny = 96, 96
 gca = np.linspace(550.0, 1050.0, nx)
 kpmca = np.linspace(0.095, 0.155, ny)
 px, py = np.meshgrid(gca, kpmca)
-
-ensemble_parameters = {"gca" : px.flatten(), "kpmca" : py.flatten()} #gkca will have default value
-ensemble_parameters_names = list(ensemble_parameters.keys())
-
-integrator.set_ensemble(parameters=ensemble_parameters)
+integrator.set_ensemble(parameters={"gca": px, "kpmca": py})
 
 integrator.transient()
-integrator.features()
+ready = integrator.get_status() == clode.SolverStatus.COMPLETED
+features = integrator.features()
+status = integrator.get_status()
+finished = (status == clode.SolverStatus.COMPLETED) | (
+    status == clode.SolverStatus.TERMINAL_EVENT_REACHED
+)
+counts = features.get_var_count("event")
+peaks = features.get_var_max("n maxima")
+valid = ready & finished & (counts >= 2) & np.isfinite(peaks)
 
-features = integrator.get_observer_results()
-
-feature = features.get_var_max("n maxima")
-feature = np.reshape(feature, (nx, ny))
-
-plt.pcolormesh(px, py, feature, shading='nearest', vmax=12)
-plt.title("peaks")
-plt.colorbar()
-plt.xlabel(ensemble_parameters_names[0])
-plt.ylabel(ensemble_parameters_names[1])
+plt.pcolormesh(px, py, np.ma.masked_where(~valid, peaks),
+               shading="nearest", vmin=0, vmax=12, cmap="viridis")
+plt.colorbar(label="Maximum peaks per interval", extend="max")
+plt.xlabel("gca")
+plt.ylabel("kpmca")
 plt.axis("tight")
 
-# highlight a few example points - we'll get their trajectories next
 points = np.array([[950, 0.145], [700, 0.105], [750, 0.125], [800, 0.142]])
-plt.plot(points[:, 0], points[:, 1], 'o', color='black')
-for i, txt in enumerate(range(4)):
-    plt.annotate(txt, (points[i, 0] - 10, points[i, 1] - 0.003))
+for i, point in enumerate(points):
+    plt.annotate(str(i), point, ha="center", va="center", fontsize=9,
+                 bbox=dict(boxstyle="circle", fc="white", ec="black"))
 
 plt.show()
 
 
-# Now get the trajectories
-steps_taken = integrator.get_step_count().reshape(-1)
-max_steps = int(np.max(steps_taken))
-
+# Illustrate the dynamics in separate runs.
 integrator_traj = clode.TrajectorySimulator(
     rhs_equation=get_rhs,
-    variables = variables,
-    parameters = parameters,
-    single_precision = True,
+    variables=variables,
+    parameters=parameters,
+    single_precision=True,
     t_span=t_span,
-    stepper = clode.Stepper.dormand_prince,
-    dt = 0.001,
-    dtmax = 1.0,
-    abstol = 1e-6,
-    reltol = 1e-5,
-    max_steps = max_steps,
-    max_store = max_steps,
+    stepper=clode.Stepper.dormand_prince,
+    dt=0.001,
+    dtmax=1.0,
+    abstol=1e-6,
+    reltol=1e-5,
+    max_store=100_000,
     platform_id=integrator.platform_id,
     device_id=integrator.device_id,
 )
 
-traj_parameters = {"gca":points[:, 0], "kpmca": points[:, 1]}
+traj_parameters = {"gca": points[:, 0], "kpmca": points[:, 1]}
 
-integrator_traj.set_ensemble(parameters = traj_parameters)
+integrator_traj.set_ensemble(parameters=traj_parameters)
 
 integrator_traj.transient()
+assert np.all(integrator_traj.get_status() == clode.SolverStatus.COMPLETED)
 integrator_traj.set_tspan((0.0, 10000.0))
 trajectories = integrator_traj.trajectory()
+assert np.all(integrator_traj.get_status() == clode.SolverStatus.COMPLETED)
 
 fig, ax = plt.subplots(4, 1, sharex=True, sharey=True)
 for i, trajectory in enumerate(trajectories):
     ax[i].plot(trajectory.t / 1000.0, trajectory.x["v"])
+    ax[i].text(0.02, 0.8, str(i), transform=ax[i].transAxes,
+               bbox=dict(boxstyle="circle", fc="white", ec="black"))
 
-ax[1].set_ylabel("v")
-ax[-1].set_xlabel("time (s)")
+fig.supylabel("Voltage (mV)")
+ax[-1].set_xlabel("Time (s)")
 plt.show()
 ```
 
-## Output
+## Interpret the plots
 
-The spike counting diagram shows silent, spiking, and bursting regions. Chaotic dynamics occur near some of the spike-adding bifurcation boundaries (yellow indicates >=12 spikes per event, as detected with the threshold observer method). The trajectories associated with the numbered points are shown in the following figure.
+The grid has shape `(ny, nx)`. Cell `[iy, ix]` describes `kpmca[iy]` and `gca[ix]`. A blank cell means the solve or transient stopped unexpectedly, the count did not yield a complete interval, or the peak statistic was nonfinite. Inspect `ready`, `status` and `counts` before calling a cell silent. The color scale saturates at 12.
 
-<!-- ![Spike counting diagram](spike_counting.png)
-![Trajectories](spike_counting_trajectories.png) -->
+The numbered parameters need not lie on grid nodes. The traces show a shorter interval with a new time origin after the transient. This reset is appropriate for the autonomous model here. To investigate a particular cell, use its exact parameter pair, initial conditions, time window and measurement rule.
+
+A sharp color change suggests a region to inspect with smaller steps, longer windows or bifurcation analysis. The map alone cannot establish chaos or locate a bifurcation.

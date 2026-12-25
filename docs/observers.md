@@ -1,125 +1,32 @@
-# Observers
+# Observer rules
 
-Observers are the mechanism behind `FeatureSimulator`. They maintain per-ensemble state on the device and reduce trajectory information as integration proceeds, which lets clODE compute summary quantities without storing the full trajectory.
-
-## Built-in observer modes
-
-Choose an observer when constructing a `FeatureSimulator`.
-
-```python
-import clode
-
-
-integrator = clode.FeatureSimulator(
-    src_file="test/van_der_pol_oscillator.cl",
-    variables={"x": 0.0, "y": 1.0},
-    parameters={"mu": 1.0},
-    observer=clode.Observer.schmitt_trigger,
-    stepper=clode.Stepper.dormand_prince,
-    t_span=(0.0, 1000.0),
-)
-```
+Start with [feature extraction](feature_extraction.md) to choose and configure an observer. Use this page to interpret what was counted, when the event occurred and which measurements contributed to a summary.
 
 ## Choosing a detector
 
-| Observer | What increments `event count` | Stored streams | Interval |
-| --- | --- | --- | --- |
-| `threshold_crossing`, `normalized_threshold_crossing` | A crossing in a selected direction | `event` | Crossing to crossing |
-| `schmitt_trigger`, `normalized_schmitt_trigger` | An up transition | `up`, `down` | Up to next up |
-| `local_max` | A local maximum | `localmax`, `localmin` | Peak to peak (`IMI`) |
-| `normalized_neighborhood_return` | An exit from a ball around a sampled point in state space | `event` | Exit to exit |
-| `summary` | No event detection | None | Trajectory summaries only |
+| Detector | What increments `event count` | Stored streams |
+| --- | --- | --- |
+| Threshold | A crossing in the selected direction | `event` |
+| Schmitt | An up transition | `up`, `down` |
+| Local maximum | A peak | `localmax`, `localmin` |
+| Neighborhood | An exit from a ball around the sampled state | `event` |
 
-With `direction=clode.EventDirection.either`, consecutive crossings can be half an oscillation apart. Use a single direction or Schmitt hysteresis for a full cycle. For a trajectory that crosses the same level several times per cycle, a neighborhood can distinguish passages using the other state variables.
+Each interval spans two consecutive counted events. For local maxima this is the inter-maximum interval (`IMI`). The summary observer records no events.
+
+With `direction=clode.EventDirection.either`, consecutive crossings can be half an oscillation apart. Check that the selected event occurs once per cycle before interpreting the interval as a period. For a trajectory that crosses the same level several times per cycle, a neighborhood can distinguish passages using the other state variables.
 
 ## Observer parameters
 
-Use `observer_configuration=` at construction or `set_observer_configuration(...)` on an existing simulator. Specify `observer=` when one configuration class can select either an absolute or a normalized detector.
+Pass `observer_configuration=` when creating a simulator or call `set_observer_configuration(config, observer=...)` on an existing one. Specify the observer when a configuration can describe both an absolute and a normalized detector.
 
-Use `clode.ThresholdCrossingConfig` for both threshold-crossing families:
+- **Threshold** uses `threshold` and `direction`. Select rising, falling or either.
+- **Schmitt** uses `x_up_threshold >= x_down_threshold`. A positive gap reduces chatter. Equal levels still give separate up and down streams.
+- **Local maximum** uses one `event_var` for detection, stored extrema and the range gate.
+- **Neighborhood return** uses `anchor_threshold` for a falling section of `event_var`. The radius is measured in state space after scaling each coordinate by its warmup range.
 
-```python
-integrator = clode.FeatureSimulator(
-    ...,
-    observer=clode.Observer.normalized_threshold_crossing,
-    observer_configuration=clode.ThresholdCrossingConfig(
-        event_var="x",
-        feature_var="x",
-        threshold=0.75,
-        direction=clode.EventDirection.rising,
-        min_amp=0.1,
-        max_event_timestamps=16,
-    ),
-)
-```
+`max_event_count` can stop integration at the accepted endpoint that confirms an event. The solver time may therefore be later than the interpolated event. A step that also reaches the window end reports `COMPLETED`. Check the count alongside [status](continuation.md#solver-diagnostics-after-a-run).
 
-Use `clode.SchmittTriggerConfig` for the semantic Schmitt families:
-
-```python
-integrator.set_observer_configuration(
-    clode.SchmittTriggerConfig(
-        event_var="x",
-        feature_var="x",
-        max_event_count=128,
-        max_event_timestamps=16,
-        min_amp=0.1,
-        x_up_threshold=0.3,
-        x_down_threshold=0.2,
-    ),
-    observer=clode.Observer.normalized_schmitt_trigger,
-)
-```
-
-Set `x_up_threshold >= x_down_threshold`. A positive gap reduces chatter. Equal levels still produce separate up and down streams.
-
-Use `clode.LocalMaximumConfig` with `clode.Observer.local_max` for maxima-triggered extrema tracking:
-
-```python
-integrator.set_observer_configuration(
-    clode.LocalMaximumConfig(
-        event_var="x",
-        min_amp=0.1,
-        max_event_timestamps=16,
-    ),
-    observer=clode.Observer.local_max,
-)
-```
-
-`LocalMaximumConfig` uses one variable for detection, stored extrema and the `min_amp` gate.
-
-Use `clode.NeighborhoodReturnConfig` with `clode.Observer.normalized_neighborhood_return` when you want the lean normalized neighborhood-return trigger:
-
-```python
-integrator.set_observer_configuration(
-    clode.NeighborhoodReturnConfig(
-        event_var="x",
-        feature_var="x",
-        anchor_threshold=0.25,
-        radius=0.15,
-        min_amp=0.1,
-        max_event_timestamps=16,
-    ),
-    observer=clode.Observer.normalized_neighborhood_return,
-)
-```
-
-`anchor_threshold` selects a falling section on `event_var`. `radius` is measured in the full state space after each coordinate has been scaled by its warmup range.
-
-Tune observer behavior with `set_observer_parameters(...)` when you want the older compatibility surface or need to pass the broad `ObserverParams` bundle.
-
-```python
-integrator.set_observer_parameters(
-    event_var="x",
-    feature_var="x",
-    max_event_count=128,
-    max_event_timestamps=16,
-    min_amp=0.1,
-    x_up_threshold=0.3,
-    x_down_threshold=0.2,
-)
-```
-
-`max_event_count` can stop integration at the end of the accepted step that confirms an event. The returned solver state can therefore be later than the interpolated event. `max_event_timestamps` only limits stored records. Changing it may rebuild the OpenCL program. Set it to zero to keep aggregates without storing events.
+`max_event_timestamps` limits retained records. Set it to zero to keep aggregates alone. Changing it may rebuild the OpenCL program. Existing code can still use `ObserverParams` and `set_observer_parameters(...)`.
 
 ## How detection works
 
@@ -190,7 +97,7 @@ All event observers retain time, state and auxiliary coordinates for the request
 
 ## Reading observer output
 
-For a Schmitt observer with retained events, inspect counts and validity before using a dip in a classifier.
+Use the [Schmitt example](feature_extraction.md#other-detectors) with retained events. Check the count and the value before comparing dips across complete windows.
 
 ```python
 import numpy as np
@@ -201,6 +108,7 @@ events = out.get_var_count("event")
 periods = np.maximum(events - 1, 0)
 dip = out.get_var_mean("active dip")
 has_dip = (periods > 0) & np.isfinite(dip)
+use = (status == clode.SolverStatus.COMPLETED) & has_dip
 up_times = out.get_timestamps("up")
 up_values = out.get_event_data("up", type="x")  # state or auxiliary name
 ```

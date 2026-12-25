@@ -3,40 +3,34 @@ site_name: clODE
 theme:
   name: readthedocs
 
-# The code is in clode/python. We will import all class signatures from there
-# The documentation files (.md) are in docs/
-
-# Path: mkdocs.yml
 docs_dir: docs
-#site_dir: docs/site
 
 nav:
-  - Home: 'index.md'
-  - License: 'LICENSE.md'
-  - Getting Started:
-    - 'install.md'
-    - 'getting_started.md'
-  - Examples: 'examples.md'
-  - Numerical Accuracy: 'numerical_accuracy.md'
-  - Performance Notes: 'performance_notes.md'
-  - Functionality:
-    - Feature Extraction: 'feature_extraction.md'
-    - Trajectory Simulation: 'trajectory_simulation.md'
-    - Continuation and Repeated Runs: 'continuation.md'
-    - Stochastic Simulations: 'Ornstein-Uhlenbeck_process.md'
-    - Spike Counting: 'spike_counting.md'
-  - Observers:
-    - 'observers.md'
-  - Configuration:
-      - Specifying systems of ODEs: 'specifying_odes.md'
-      - XPP files: 'xpp_files.md'
-      - Initializing the runtime: 'init_runtime.md'
-      - Logging and diagnostics: 'logging_levels.md'
-      - Querying OpenCL devices: 'querying_opencl.md'
-  #Generate the API reference from the python code in clode/python
-  - API Reference: 'api_reference.md'
+  - Home: index.md
+  - Get started:
+    - Installation: install.md
+    - First ensemble: getting_started.md
+    - Find a device: querying_opencl.md
+    - Select a device: init_runtime.md
+  - Define a model:
+    - Python and OpenCL: specifying_odes.md
+    - XPP files: xpp_files.md
+    - Stochastic simulations: Ornstein-Uhlenbeck_process.md
+  - Run and interpret:
+    - Measure features: feature_extraction.md
+    - Observer rules: observers.md
+    - Save trajectories: trajectory_simulation.md
+    - Continue a solve: continuation.md
+    - Check accuracy: numerical_accuracy.md
+    - Measure performance: performance_notes.md
+  - Examples:
+    - Example scripts: examples.md
+    - Spike counting: spike_counting.md
+  - Reference:
+    - Python API: api_reference.md
+    - Logging and diagnostics: logging_levels.md
+    - License: LICENSE.md
 
-#https://squidfunk.github.io/mkdocs-material/reference/math/
 markdown_extensions:
   - pymdownx.snippets:
       base_path:
@@ -70,10 +64,10 @@ plugins:
             show_signature_annotations: true
 
 extra_javascript:
-  - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.7/katex.min.js  
+  - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.7/katex.min.js
   - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.7/contrib/auto-render.min.js
   - javascripts/katex.js
 
 extra_css:
   - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.7/katex.min.css
-
+  - stylesheets/guides.css
