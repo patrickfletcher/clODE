@@ -23,7 +23,7 @@ Use `.design/ideas.md` as the short living board. This file is the longer ration
 - The package's numerical and continuation claims still need tighter exact-solution, convergence, and public evidence coverage, but that is now the second grouped follow-on rather than the immediate target.
 - The heavier feature kernels still need an observer-state and register-pressure audit, but that is better treated as a later optimization pass after the solution-buffer and bundle boundary is explicit.
 - Large-ensemble ergonomics are still missing the next obvious layer: IVP-side batch-generation helpers and device-capacity batching.
-- Diverged-time continuation still has a real representational limit because the live shared-window model cannot encode exact continuation after different attained `tf` values.
+- Repeated calls continue each member from its attained time. [Finishing only pending members](reference/chunked_execution_audit.md) is an open design problem.
 - Public compatibility bundles still mix concerns: `SolverParams` spans integration and output policy, and `FeatureSimulator` still exposes broad legacy `observer_*` inputs.
 - The runtime is intentionally single-device only, and there is still no good path for stiff or implicit methods.
 

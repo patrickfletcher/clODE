@@ -74,7 +74,7 @@ These are active design questions, not commitments.
 ### State Semantics And Public Ergonomics
 
 - How explicit should solver state, observer state, RNG state, requested `t_span`, and attained final time become internally, and should any of that become public API?
-- If clODE eventually gains a first-class continuation helper or API, should that wait until per-work-item time ownership is explicit enough that divergent-`tf` ensembles are not misrepresented?
+- Which stop reasons should finish a member permanently when a single experiment spans multiple launches? See [completion and storage](chunked_execution_audit.md).
 - How much shared numerical-helper infrastructure should live in `clode/kernels/clODE_utilities.cl` and related includes before more ambitious observer or stepper expansion begins?
 
 ### Solver And Observer Architecture

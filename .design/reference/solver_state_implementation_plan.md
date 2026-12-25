@@ -1,19 +1,8 @@
-# Solver-State Implementation Plan
+# Solver state and invalidation
 
-Purpose: record what landed in the first-pass solver-state ownership cleanup and what it intentionally deferred.
-Read when: follow-on PRs need the exact current boundary between IVP-owned problem data, solver state, persistent observer state, and fetched outputs.
-Update when: the solver-state boundary changes materially or this note becomes historical enough to archive.
+Use the [time contract](continuation_timebase_note.md) for per-member `t0`, attained times and stop precedence. This note records ownership at the Python and device boundary.
 
-## Bottom line
-
-- The first-pass solver-state cleanup landed.
-- Follow-on slices have since landed solver-owned per-work-item status, accepted-step-count, and last-accepted-step-width buffers plus public `get_status()`, `get_step_count()`, and `get_last_accepted_dt()` fetch paths, and now surface a maintained `NO_PROGRESS` status both when a positive requested window collapses to zero in runtime precision and for the currently adopted in-loop float32 time-stall cases.
-- IVP owns next-solve problem data.
-- `clode/simulation/_state.py` now owns Python-side solver state plus fetched-output caches.
-- `_opencl/executors.py` now treats host mirrors as transfer caches rather than semantic state owners.
-- The stepper wrapper boundary now preserves failure status and accepted step width explicitly, but there is still no matched device-side per-work-item solver-state struct for the remaining time-base diagnostics or later work metrics.
-
-## Landed internal shape
+## Where to check a change
 
 ### `clode/simulation/_state.py`
 
@@ -40,25 +29,8 @@ Update when: the solver-state boundary changes materially or this note becomes h
 - `test/test_opencl_executors.py` covers executor-side `dt` reset versus continuation-preserve semantics.
 - `test/core_numerics/test_transient.py`, `test/core_numerics/test_features_summary.py`, and `test/core_numerics/test_stochastic.py` remain the continuation regression gate.
 
-## Intentionally deferred
+## Boundaries to preserve
 
-- device-side per-work-item `t0`
-- a matched device-side solver-state struct for current-time or other remaining time-base values
-- solver-owned device buffers or a matched state object for work metrics beyond status, step counts, and last accepted step width
-- separation of integration state from output/storage policy (`max_store`, `nout`, event capacity)
-- continuation-state guardrails for diverged per-work-item final times and any later public continuation helper
-- a read-only bundled solver stats surface and later work metrics such as RHS evaluation counts, Jacobian evaluations, or linear-solver work once those quantities are semantically stable across steppers
-- deeper observer-state cleanup beyond retiring public observer-owned step-count and `dt` summary outputs
-
-## Stable follow-on guardrails
-
-- Use the root `.design` docs for the active PR sequence. This note is the solver-state boundary record, not the current task tracker.
-- Treat the landed solver-state boundary as stable enough to build on, not as something to reopen wholesale.
-- The deterministic solver-owned `NO_PROGRESS` policy for the currently adopted in-loop time-stall cases is now covered by maintained public-contract tests, so any later follow-through should revisit deeper current-time modeling only if a concrete continuation or work-metric need justifies it.
-- Keep observer public outputs free of solver-owned step or time diagnostics while leaving observer-specific interpolation geometry and any private sample counters intact.
-- Keep the public API fine-grained for now. A bundled stats object should wait until the remaining fields and any SciPy-style work metrics have one coherent cross-stepper definition.
-- Keep the current owner split intact in follow-on work:
-  - IVP owns next-solve problem data
-  - solver state owns execution progress, step counts, accepted-step and status facts, and continuation semantics
-  - persistent observer state stays adjacent but separate
-  - fetched outputs and transfer caches remain derived
+- Device state is distributed among buffers. A future structure combining fields would require explicit alignment and indexing checks. The current buffers already provide per-member time, status, step count and last accepted width.
+- A retrieved array is a snapshot. Invalidate stale results before any new download. Keep the pending initial-state transfer valid across a time reset.
+- Count accepted steps in the solver. Count events in the observer. Account for rejected trials and right-hand-side calls separately if comparing solver work.
