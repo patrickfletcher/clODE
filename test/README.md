@@ -1,7 +1,6 @@
 # Test Suite Layout
 
-The supported local and CI bundles are defined in `tools/run_test_bundle.py`.
-The files are not being physically moved into a final long-term directory layout yet, because the package structure is still in transition. Instead, the current suite is organized by domain through named bundles and pytest markers.
+See the [bundle runner](../tools/run_test_bundle.py) for exact selection and [choosing evidence](../.design/reference/testing_audit.md) for test design.
 
 ## Current domain taxonomy
 
@@ -38,10 +37,6 @@ The files are not being physically moved into a final long-term directory layout
 
 Use `--collect-only -q` to inspect the selection without running the tests.
 
-## Retired items
+## Coverage outside bundles
 
-- `test/test_solver.py` was removed because it only contained skipped placeholder tests.
-- `test/test_observers.py` was removed because it was a debug-only skipped script rather than an asserted regression suite.
-- `test/test_clODE_utilities.py` was removed because it was a note file, not an executable test module.
-- `test/test_trajectory.py` was removed because it was empty.
-- `test/test_vdp_long.py` was removed because it was not part of the useful release or regression surface.
+Run `python -m pytest test/test_opencl_executors.py` directly when changing execution or cache lifetimes. These checks are outside the named bundles. Use `python -m pytest` for the full suite.

@@ -11,3 +11,13 @@ Start at the [package map](../package_state.md). Use these boundaries when chang
 | What must be compiled? | Python [stepper definitions](../../clode/simulation/_stepper_definitions.py) and observer definitions feed [build specifications](../../clode/_opencl/models.py). [Source assembly](../../clode/_opencl/source_builder.py), caching, allocation and dispatch belong in `_opencl`. | Distinguish inputs that change source or layout from runtime values. Test rebuild, reallocation and result invalidation separately. |
 
 Keep the three public simulators as workflow entry points. An internal shared loop can still use specialized builds, separate warmup launches and different retention policies. Derive any new abstraction from a concrete second use. A change to file placement alone cannot settle the lifetime of a buffer or a scientific definition.
+
+## Invalidation and readback
+
+[SolverState](../../clode/simulation/_state.py) tracks the nominal window, current time, step size, diagnostics and pending synchronization of the initial state. [Executors](../../clode/_opencl/executors.py) own transfers. Host mirrors may lag device state.
+
+- Problem data and solver settings reset device step size. A time-window reset alone preserves the current proposal. Preserve any pending download of a promoted initial state.
+- Invalidate cached results on input changes. Check whether a valid solve exists before serving a deferred result. Preparing an observer for the next solve still permits reading the previous feature table.
+- Solver progress, observer event counts and retained sample counts answer different questions. Keep them distinct even if a result object groups several diagnostics.
+
+Check [executor lifetime tests](../../test/test_opencl_executors.py) and [public contracts](../../test/test_simulation_contracts.py) together.
