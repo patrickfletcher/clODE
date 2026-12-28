@@ -1,16 +1,14 @@
 # Working on clODE
 
-**[Current focus](roadmap.md#current-focus) · [Principles](principles.md) · [Architecture](architecture.md) · [Roadmap](roadmap.md)**
-
 clODE combines ensemble simulation with on-device analysis of dynamical systems. Start with the question you need to answer. For a local fix, go straight to the affected code and its tests.
 
 | Question | Start here |
 | --- | --- |
 | What belongs in the library? | [Research goals, tradeoffs and boundaries](principles.md) |
-| What ships today and where is it implemented? | [Capabilities, ownership and compatibility](architecture.md) |
-| What should we try next and why? | [Current experiment and development direction](roadmap.md) |
+| What does this checkout support and where is it implemented? | [Capabilities, ownership and compatibility](architecture.md) |
+| What should we try next and when do we stop? | [Current focus](roadmap.md#current-focus) and [development direction](roadmap.md#development-direction) |
 | Where do I put an uncommitted idea? | [Open questions](ideas.md) or the [inbox](ideas.md#inbox) |
-| Which guidance needs updating? | [Maintenance](MAINTENANCE.md) and [writing for users](MAINTENANCE.md#writing-for-users) |
+| Which guidance needs updating? | [Where to record a change](MAINTENANCE.md#what-to-update), [writing for users](MAINTENANCE.md#writing-for-users) and [agent instructions](MAINTENANCE.md#agent-guidance) |
 
 ## Technical references
 

@@ -1,12 +1,10 @@
 ---
-applyTo: ".design/**"
-description: Use when editing .design docs. Keep the root planning surface small, authoritative, and cheap to read.
+applyTo: ".design/**,AGENTS.md,.github/copilot-instructions.md,.github/instructions/**,.github/skills/**"
+description: Maintain clODE design notes and agent guidance.
 ---
 
-# Design Doc Rules
+# Maintainer guidance
 
-Start with [.design/README.md](../../.design/README.md). Follow the [maintenance rules](../../.design/MAINTENANCE.md) for placement and review.
+Use the [maintenance guide](../../.design/MAINTENANCE.md) to place each decision once and check affected readers. Keep the [current focus](../../.design/roadmap.md#current-focus) separate from open questions.
 
-- Keep current behavior, decisions and proposals distinguishable. Verify factual claims against code and tests.
-- Prefer the smallest existing home. Link to evidence and update affected readers.
-- Keep any lesson that changes future work. Remove completed items and superseded material. Use Git for history.
+For a [design audit](../skills/design-doc-audit/SKILL.md) or [inbox triage](../skills/design-ideas-inbox/SKILL.md), follow the corresponding skill.

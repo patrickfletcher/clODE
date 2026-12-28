@@ -1,15 +1,12 @@
 ---
 name: design-ideas-inbox
-description: 'Process the `.design/ideas.md` Inbox. Use when the user asks to process the ideas inbox, triage new design ideas, clean up the Inbox section, or fit rough notes into the `.design` docs framework.'
-argument-hint: '[optional: process the full inbox, or name a topic or item to focus on]'
+description: Triage the clODE ideas inbox or place a new suggestion in the design notes.
+argument-hint: '[topic or inbox item]'
 user-invocable: true
 ---
 
-# Design Ideas Inbox
+# Triage design ideas
 
-Use the [context guide](../../../.design/README.md), [editing rules](../../../.design/MAINTENANCE.md) and current [ideas](../../../.design/ideas.md). For a broader audit use the design-doc-audit skill.
-
-1. Read the latest Inbox. Look for duplicates and check the relevant source before treating an idea as missing or complete.
-2. Use the [placement guide](references/placement-guide.md). Merge into the closest existing item and retain the unresolved part of a partial implementation.
-3. Keep an open question short. Add a dependency or evidence link only when useful. Leave ambiguous entries in the Inbox without inventing scope or priority.
-4. Remove promoted entries and account for every disposition. Check affected links. Change the active target only when the user changes direction.
+1. Read the [inbox](../../../.design/ideas.md#inbox). Compare each requested item with existing questions and the [roadmap](../../../.design/roadmap.md). Check the implementation and relevant tests before declaring a capability missing or complete.
+2. Follow the [placement table](../../../.design/MAINTENANCE.md#what-to-update). Merge duplicates, preserve the unresolved part of partial solutions and leave ambiguous suggestions in the inbox. Keep a proposed experiment as a short question until selected. Change the current focus only at the user's direction.
+3. Remove entries once placed, check affected links and account for each item, including any left open.

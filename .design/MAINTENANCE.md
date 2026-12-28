@@ -12,9 +12,15 @@ Keep what helps someone make a decision, change the software safely or interpret
 | Chosen direction, dependencies or a proposed comparison | [Roadmap](roadmap.md) |
 | Immediate task | Replace [Current focus](roadmap.md#current-focus) with one question, a way to check it and a stopping condition. |
 | Uncommitted possibility | [Ideas](ideas.md). Merge duplicates. When selected, move the plan to the roadmap. Remove resolved questions once the answer is recorded where it matters. |
-| Path or working practice | Update its readers, including the [instructions](../.github/instructions/) and [skills](../.github/skills/). Check literal paths as well as links. |
+| Path or working practice | Update its readers, including [agent guidance](#agent-guidance). Check literal paths as well as links. |
 
 Keep a lesson where it constrains future work. For example, link the [readback rule](reference/opencl.md#output-validity-and-readback) to the test that exposes the risk of widening unwritten trajectory slots. The debugging timeline belongs in Git.
+
+## Agent guidance
+
+Keep shared instructions in [AGENTS.md](../AGENTS.md). [Copilot](../.github/copilot-instructions.md) points there. Put file-specific checks in [instructions](../.github/instructions/) with an `applyTo` pattern and recurring procedures in [skills](../.github/skills/). Link to the relevant technical rule instead of copying it.
+
+When changing a rule, check a path it should match and one it should skip. A kernel edit needs the numerical safeguards even if the task began in Python. A docstring typo should stay local.
 
 ## Writing for users
 
@@ -26,11 +32,11 @@ Keep a lesson where it constrains future work. For example, link the [readback r
 | Contributing | [Contributing](../CONTRIBUTING.md) | Setup, tests, releases and routes into the design notes |
 | Evaluating scientific claims | [Paper](../paper/paper.md) | Need, comparisons, validation and citations. Check the [evidence for a paper](reference/validation.md#evidence-for-a-paper). |
 
-Describe what ships in user-facing material. Check claims against the intended installation and run the README example outside the source tree. Update only pages affected by the change.
+Describe supported behavior and omit development history. Check release claims against the intended installation and run the README example outside the source tree. Update only affected pages.
 
 ### Documentation site
 
-Keep [navigation](../mkdocs.yml) organized by task. Preserve working page URLs and useful anchors.
+Use the [home page](../docs/index.md) to orient readers. Organize [navigation](../mkdocs.yml) by task and preserve working URLs and anchors. Keep contributor notes, internal plans and generated files out of the navigation.
 
 - [Installation](../docs/install.md) covers Python, the OpenCL runtime, advisories and a verification command. [Getting started](../docs/getting_started.md) should run with the installed package and no repository fixtures.
 - [Feature extraction](../docs/feature_extraction.md) helps choose and configure an observer. [Observer rules](../docs/observers.md) define events, intervals, denominators and missing values. [Continuation](../docs/continuation.md) explains repeated calls and diagnostics across simulators.

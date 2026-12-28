@@ -1,17 +1,16 @@
 ---
 name: design-doc-audit
-description: 'Audit whether the `.design/` docs are up to date. Use when the user asks to audit `.design` or `.design/reference`, verify priorities or blockers against package state, find stale backlog items, clean stale docs, or check whether planning notes still match the live package.'
-argument-hint: '[optional: report-only, apply-cleanup, or a specific doc or section to audit]'
+description: Audit clODE project context, guidance and priorities for drift, duplication or broken references.
+argument-hint: '[report-only or apply-cleanup] [topic or page]'
 user-invocable: true
 ---
 
-# Design Doc Audit
+# Audit the maintainer guide
 
-Check maintainer guidance against the current package. Default to a report unless the user asks for edits. For cleanup, fix verified drift and separate proposed priority or scientific changes for review.
+Report findings unless the user requests cleanup. Preserve research priorities, scientific choices and open questions unless the user resolves them.
 
-1. Start with [.design/README.md](../../../.design/README.md) and [maintenance](../../../.design/MAINTENANCE.md). Read the target, its immediate readers and the code or tests that settle the question.
-2. For a whole-project audit, compare [principles](../../../.design/principles.md), [architecture](../../../.design/architecture.md), [current focus and roadmap](../../../.design/roadmap.md#current-focus) and [open questions](../../../.design/ideas.md). Follow [technical references](../../../.design/README.md#technical-references) as needed.
-3. Apply the [checklist](references/audit-checklist.md). Give findings in order of consequence with the source, evidence and smallest correction. Name unresolved questions.
-4. When editing, remove superseded material after retaining each useful constraint once. Git holds previous versions. Check links, explicit paths and any instructions that direct readers to changed pages.
+1. From the [maintainer guide](../../../.design/README.md), follow a real question to its answer. Check the target, its readers and the code or tests behind claims about behavior, ownership and limitations. Distinguish released behavior from changes in the checkout.
+2. For a project review, compare [principles](../../../.design/principles.md), [architecture](../../../.design/architecture.md), [roadmap](../../../.design/roadmap.md#current-focus) and [open questions](../../../.design/ideas.md). Look for one current task with a stopping condition, dependencies that still hold and unresolved parts of apparently completed work.
+3. For cleanup, use the [maintenance guide](../../../.design/MAINTENANCE.md) to keep each constraint once. Check links, literal paths and affected [agent instructions](../../../.design/MAINTENANCE.md#agent-guidance) in a fresh checkout.
 
-Avoid changing the active target, reordering research or discarding an open question without a clear user decision.
+Lead with the most consequential findings. Give evidence, the smallest correction and any decisions still open.

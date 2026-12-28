@@ -7,10 +7,6 @@
 clode_rhs.cl
 docs-gen/
 
-#.github/instructions
-#.github/skills
-#.design
-
 # Compiled source #
 ###################
 *.com

@@ -1,12 +1,12 @@
 ---
-applyTo: "docs/**"
-description: Use when editing user docs under docs/. Keep guides focused on supported workflows.
+applyTo: "README.md,CHANGELOG.md,CONTRIBUTING.md,docs/**,examples/**,mkdocs.yml,paper/paper.md"
+description: Edit clODE guides, examples, site navigation and publication text.
 ---
 
-# Docs Rules
+# Writing for users
 
-- Follow [writing for users](../../.design/MAINTENANCE.md#writing-for-users) for page ownership and the [site checks](../../.design/MAINTENANCE.md#documentation-site) when changing navigation or examples.
-- Use `docs/index.md` to orient users and `docs/examples.md` to help them choose a script. Teach the concepts in the guides.
-- Keep the focus on reproducible workflows with the current Python package. Omit implementation history.
-- If the task coordinates wording across `README.md`, `docs/`, or `paper/paper.md`, use the `public-surface-sync` skill.
-- Tie important numerical, continuation, and performance claims to runnable examples, docs pages, or maintained tests.
+Follow the [guide for each audience](../../.design/MAINTENANCE.md#writing-for-users). Describe supported workflows and tradeoffs. Back numerical, continuation and performance claims with a runnable example or a maintained test.
+
+- Keep README links absolute for PyPI. Follow the [site checks](../../.design/MAINTENANCE.md#documentation-site) for navigation and examples.
+- For the paper, [compare specific workloads](../../.design/reference/validation.md#evidence-for-a-paper) and qualify claims by the tested conditions.
+- Use [public-surface-sync](../skills/public-surface-sync/SKILL.md) when coordinating a claim across pages.

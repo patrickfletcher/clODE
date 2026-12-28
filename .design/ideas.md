@@ -22,9 +22,9 @@ These are options. Keep the rationale and any selected experiments in the roadma
 
 ## Numerical methods
 
-- [ ] Compare stepper definitions, low-storage stage implementations and I, PI or PID controllers. Check actual work and achieved error.
+- [ ] How do I, PI and PID controllers compare across [methods and low-storage implementations](roadmap.md#broaden-the-numerical-range) at matched accuracy?
 - [ ] Specify handling of bounds, blow-up and nonfinite states and auxiliaries across methods. Test recovery and failure status.
-- [ ] Check supplied and generated Jacobians, small linear solves, residuals and nonlinear convergence. Compare established linearly implicit and fully implicit methods for stiff problems.
+- [ ] Which [stiff problems](roadmap.md#broaden-the-numerical-range) favor linearly implicit or fully implicit methods? Compare supplied and generated Jacobians and check residuals.
 - [ ] Assess equilibrium finding, nullclines, stability and the boundary with external continuation tools.
 - [ ] Test interpolation, rounding and mixed precision where a demonstrated error affects a result. Preserve [time and accumulation guarantees](reference/numerics.md#time-and-accumulation).
 
