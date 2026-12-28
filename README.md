@@ -20,7 +20,7 @@ python -m pip check
 
 Upgrading from 0.8 or 0.9? Read the [migration notes](https://github.com/patrickfletcher/clODE/blob/main/CHANGELOG.md#migrating-from-08-or-09) first.
 
-## Quick start
+## Quick Start
 
 Save this as a Python file so clODE can read the source of the model function. The default observer computes the time mean of `x` for four Van der Pol oscillators without saving trajectories.
 
