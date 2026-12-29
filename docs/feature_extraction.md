@@ -12,9 +12,9 @@ Use `FeatureSimulator` when you need a few measurements from each member. An **o
 | [Crossings of one level](#threshold-crossings) | `threshold_crossing` or `normalized_threshold_crossing` |
 | [Up and down transitions](#other-detectors) | `schmitt_trigger` or `normalized_schmitt_trigger` |
 | Peak times and intervals | `local_max` |
-| Exits from a neighborhood | `normalized_neighborhood_return` |
+| [Repeated visits to a neighborhood](observers.md#how-neighborhood-returns-are-timed) | `normalized_neighborhood_return` |
 
-Choose absolute levels when the value has physical meaning. Normalized detectors derive levels from a warmup pass for each member. See [the detection rules](observers.md#how-detection-works) for equality, slope gates and how the warmup range is measured.
+Choose absolute levels when the value has physical meaning. Normalized detectors derive levels from a calibration pass (warmup) for each member. See [the detection rules](observers.md#how-detection-works) for equality, slope gates and how the warmup range is measured.
 
 ## Configuring your chosen observer
 
@@ -121,7 +121,9 @@ print(values.get_var_mean("x"), values.get_var_min_slope("x"))
 
 A tiny fluctuation can span a normalized threshold. Set `min_amp` in the units of `event_var`. Compare a quiet trace and the smallest oscillation you want to keep. Choose a floor between their ranges and check both counts. See the [worked example](numerical_accuracy.md#amplitude-floor-with-min_amp).
 
-## Continuation and repeated calls
+<div id="continuation-and-repeated-calls"></div>
+
+## What carries over between calls?
 
 A second `features()` call normally continues the state, time and observer measurements. To discard a transient, use `transient()` **before** the first measurement. Use `features(initialize_observer=True)` for a fresh observation from the current state. Check [early stops and repeated windows](continuation.md#feature-windows-and-observer-state) before combining results.
 

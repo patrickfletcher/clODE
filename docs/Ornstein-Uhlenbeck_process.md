@@ -65,4 +65,4 @@ print(f"simulation variance: {np.var(XF) :0.5}")
 print(f"expected variance: {parameters['sigma'] ** 2 / 2 :0.5}")
 ```
 
-For these parameters the reference mean is 1 and the variance is 0.125. A finite ensemble has sampling error, and the step size introduces discretization error. Compare several seeds or refine the step before interpreting a discrepancy. A fixed seed helps repeat a run on the same setup. See [continuation](continuation.md#what-continues-automatically) for how the stream advances.
+For these parameters the reference mean is 1 and the variance is 0.125. A finite ensemble has sampling error, and the step size introduces discretization error. Compare several seeds or refine the step before interpreting a discrepancy. A fixed seed helps repeat a run on the same setup. See [what carries over between calls](continuation.md#what-continues-automatically) for how the stream advances.

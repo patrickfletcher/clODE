@@ -43,7 +43,7 @@ class Stepper(Enum):
 
 
 class Simulator:
-	"""Base class for simulating an ensemble of instances of an ODE system.
+	"""Simulate an ensemble of initial value problems for one ODE model.
 
 	It provides the core functionality for advancing an ensemble in time without
 	storing intermediate trajectory samples. Use it directly for final-state or
@@ -401,7 +401,7 @@ class Simulator:
 		self._solver_state.reset_problem_time(self._ensemble_shape)
 
 	def set_tspan(self, t_span: tuple[float, float]) -> None:
-		"""Set the integration interval used by subsequent solves.
+		"""Set the requested window and reset each member's clock to its start.
 
 		Args:
 			t_span: Time interval as `(t0, tf)`.
@@ -413,15 +413,19 @@ class Simulator:
 		self._invalidate_runtime_caches()
 
 	def get_tspan(self) -> tuple[float, float]:
-		"""Return the integration interval currently stored on the device."""
+		"""Return the requested time window for the next solve.
+
+		With automatic updates, this window advances by its full duration
+		even if a member stopped early. Use `get_final_time()` to see the
+		time each member reached in the last solve.
+		"""
 		self._solver_state.set_requested_window(tuple(self._integrator.get_tspan()))
 		return self._solver_state.t_span
 
 	def shift_tspan(self) -> None:
-		"""Advance the stored interval and continue the device-side timebase.
+		"""Advance the requested window by one duration.
 
-		This preserves the requested duration while copying the attained per-item
-		final time into the solver-owned `t0` buffer for the next solve.
+		Each member starts its next solve at the time it reached.
 
 		Raises:
 			ValueError: If no current solve result is available.
@@ -513,9 +517,10 @@ class Simulator:
 		"""Run the simulator without storing trajectories or observer features.
 
 		Args:
-			t_span: Optional time interval override for this solve.
-			update_x0: Whether to promote the final state to the next initial state
-				after the solve.
+			t_span: If given, set the requested interval and reset each
+				member's clock to its start.
+			update_x0: If true, carry each member's final state and time into
+				the next solve. The requested window advances by one duration.
 			fetch_results: Whether to fetch and return the final state immediately.
 
 		Returns:
@@ -561,11 +566,11 @@ class Simulator:
 		return self._transient_cache.final_state
 
 	def get_dt(self) -> np.ndarray:
-		"""Return per-instance continuation step sizes with shape matching the ensemble shape.
+		"""Return the fixed step size or proposed next step size for each member.
 
-		For adaptive steppers this is the controller's proposal before the next
-		window limits the trial step. Use `get_last_accepted_dt()` for the width
-		of the last accepted step.
+		The result has the ensemble shape. For adaptive methods the next window
+		can shorten the proposed step. Use `get_last_accepted_dt()` for the
+		width of the last accepted step.
 		"""
 		if self._solver_state.current_dt is None:
 			# Each diagnostic is already one scalar per member. Undo the IVP's
@@ -576,7 +581,7 @@ class Simulator:
 		return self._solver_state.current_dt
 
 	def get_status(self) -> np.ndarray:
-		"""Return per-instance solve status codes with shape matching the ensemble shape.
+		"""Return the reason each member stopped, in the ensemble shape.
 
 		Values correspond to `clode.SolverStatus`.
 		"""
@@ -590,7 +595,7 @@ class Simulator:
 		return self._solver_state.status
 
 	def get_step_count(self) -> np.ndarray:
-		"""Return per-instance accepted step counts with shape matching the ensemble shape."""
+		"""Return each member's accepted step count, in the ensemble shape."""
 		if self._solver_state.step_count is None:
 			step_count = self._integrator.get_step_count()
 			if len(step_count) == 0:
@@ -601,7 +606,7 @@ class Simulator:
 		return self._solver_state.step_count
 
 	def get_last_accepted_dt(self) -> np.ndarray:
-		"""Return the last accepted step width for each instance.
+		"""Return the last accepted step width for each member.
 
 		Values have shape matching the ensemble shape. If a solve ends before any step
 		is accepted, the reported value is zero.
@@ -616,7 +621,7 @@ class Simulator:
 		return self._solver_state.last_accepted_dt
 
 	def get_final_time(self) -> np.ndarray:
-		"""Return per-instance final times with shape matching the ensemble shape."""
+		"""Return the time each member reached in the last solve, in the ensemble shape."""
 		if self._solver_state.final_time is None:
 			final_time = self._integrator.get_tf()
 			if len(final_time) == 0:
@@ -674,7 +679,10 @@ class Simulator:
 		return self._integrator.get_program_string()
 
 	def print_status(self) -> None:
-		"""Print the simulator status info."""
+		"""Print the model setup, precision, method and OpenCL device.
+
+		Use `get_status()` for the reason each member stopped.
+		"""
 		self._integrator.print_status()
 
 	def print_devices(self) -> None:

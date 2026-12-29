@@ -134,12 +134,12 @@ def main() -> None:
         stitched_time,
         stitched_state[:, 0],
         "--",
-        label="split continuation",
+        label="two successive solves",
         linewidth=2,
     )
     axis.set_xlabel("time")
     axis.set_ylabel("x")
-    axis.set_title("Trajectory continuation matches a single long run")
+    axis.set_title("Two successive solves match one long run")
     axis.legend()
     figure.tight_layout()
     if plt.get_backend().lower() != "agg":

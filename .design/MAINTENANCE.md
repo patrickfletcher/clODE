@@ -39,7 +39,7 @@ Describe supported behavior and omit development history. Check release claims a
 Use the [home page](../docs/index.md) to orient readers. Organize [navigation](../mkdocs.yml) by task and preserve working URLs and anchors. Keep contributor notes, internal plans and generated files out of the navigation.
 
 - [Installation](../docs/install.md) covers Python, the OpenCL runtime, advisories and a verification command. [Getting started](../docs/getting_started.md) should run with the installed package and no repository fixtures.
-- [Feature extraction](../docs/feature_extraction.md) helps choose and configure an observer. [Observer rules](../docs/observers.md) define events, intervals, denominators and missing values. [Continuation](../docs/continuation.md) explains repeated calls and diagnostics across simulators.
+- [Feature extraction](../docs/feature_extraction.md) helps choose and configure an observer. [Observer rules](../docs/observers.md) define events, intervals, denominators and missing values. [Continue a solve](../docs/continuation.md) explains repeated calls and diagnostics across simulators.
 - Keep the [example list](../docs/examples.md) short. Show the question, expected check and limits for each script. Use the [API reference](../docs/api_reference.md) for exact names and signatures.
 
 Run `python -m mkdocs build --strict` using the [docs environment](../CONTRIBUTING.md#development-setup) and a supported OpenCL runtime. The [site action](../.github/actions/build-docs/action.yml) exercises the [custom formatter](../docs/pycon.py). A `py run source` fence executes Python and displays code and output. A `python` fence only displays code. Run changed plain examples separately.

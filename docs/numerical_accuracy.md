@@ -181,7 +181,7 @@ See [how detection works](observers.md#how-detection-works) for warmup behavior.
 
 ### Schmitt-trigger-style hysteresis with separate up/down thresholds
 
-In `normalized_schmitt_trigger`, `x_up_threshold` and `x_down_threshold` are interpreted as fractions of the warmup-pass amplitude range on `event_var`, not as absolute state-variable values.
+In `normalized_schmitt_trigger`, `x_up_threshold` and `x_down_threshold` are fractions of the range of `event_var` measured during warmup.
 
 On a coarse sine wave with a high-frequency ripple superimposed:
 
@@ -235,9 +235,9 @@ The `single_precision_accuracy.py` sine example isolates the three-sample quadra
 
 ## Neighborhood-Return Exit Times
 
-The neighborhood-return triggers use different geometry from the threshold families, so a one-variable threshold inversion is not the right timestamp model. The live `Observer.normalized_neighborhood_return` path keeps its existing sampled anchor `x0`, but when a step leaves the normalized neighborhood it linearly interpolates the full normalized state between the last inside sample and the first outside sample and solves for the boundary hit on that segment.
+For a [neighborhood return](observers.md#how-neighborhood-returns-are-timed), clODE joins the last sample inside the ball to the next sample on or outside its boundary. It estimates the exit time where this straight segment in normalized state space intersects the boundary.
 
-That reduces coarse-step bias in the stored exit times without changing the sampled-anchor contract. If the anchor location itself is the dominant source of error for a workflow, a smaller `dt` or double precision is still the safer fix than trying to infer too much from one coarse threshold-qualified step.
+Only the exit is interpolated. The center (`x0`) is a sampled state, so changing the step size can shift the center as well as the exit times. Compare the center, event count and intervals as you refine the step. If a whole visit falls between samples, interpolation cannot recover it.
 
 ## User Recommendations
 
@@ -247,7 +247,7 @@ That reduces coarse-step bias in the stored exit times without changing the samp
 - The stepper time-base issue is a representability problem, not a notation problem.
 - clODE uses the same compensated solve-relative elapsed bookkeeping across fixed-step and adaptive steppers rather than a one-float absolute-time update path. Double precision or shorter windows are still the safer choice when absolute-time fidelity itself is the requirement.
 - The example script compares structured `t0 + step * dt` against Kahan-style updates because that fixed-step reconstruction remains a useful reference baseline alongside the live compensated elapsed-time path.
-- Use `threshold_crossing` when an absolute event-variable level is scientifically meaningful and reasonably stable across the sweep; use `normalized_threshold_crossing` when the same lean one-boundary workflow should scale with the warmup-pass amplitude; use `schmitt_trigger` or `normalized_schmitt_trigger` for explicit hysteresis workflows.
+- Use `threshold_crossing` for a fixed level in model units or `normalized_threshold_crossing` for a fraction of each member's warmup range. Use `schmitt_trigger` or `normalized_schmitt_trigger` for hysteresis.
 - Use a real hysteresis gap (`x_up_threshold > x_down_threshold`) when crossings chatter.
 - Schmitt-trigger families store threshold-transition times with inverse-linear interpolation; the example script also compares that choice with Hermite interpolation on smooth monotone crossings.
 - `normalized_neighborhood_return` keeps sampled anchors and stores exit times from the normalized ball with full-state linear segment interpolation.

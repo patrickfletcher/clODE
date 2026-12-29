@@ -8,7 +8,7 @@ The [normalized Schmitt observer](observers.md#how-detection-works) uses two vol
 
 ## Measure the ensemble
 
-The first solve discards a transient. The detector then estimates its levels from a warmup and measures up to 50 up transitions per member. The separate trajectory solve illustrates the voltage at four selected parameter pairs. The [runtime notes](install.md#known-runtime-issues) describe devices with known limitations for this workload.
+The first solve advances the model past an initial transient. The detector then estimates its levels in a calibration pass. It returns to the post-transient state to count up to 50 up transitions per member. The separate trajectory solve illustrates the voltage at four selected parameter pairs. The [runtime notes](install.md#known-runtime-issues) describe devices with known limitations for this workload.
 
 ```py run source
 import matplotlib.pyplot as plt

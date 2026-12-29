@@ -411,7 +411,12 @@ class LocalMaximumConfig:
 
 @dataclass(frozen=True, slots=True)
 class NeighborhoodReturnConfig:
-    """Semantic config for the lean normalized neighborhood-return observer."""
+    """Track repeated visits to a ball around a sampled state.
+
+    The detector records exits. The first exit marks departure from the
+    anchor neighborhood. Each later exit requires a sample back inside.
+    The `period` field measures time between consecutive exits.
+    """
 
     event_var: str = ""
     feature_var: str = ""
@@ -564,17 +569,20 @@ class ObserverParams:
     Attributes:
         e_var_ix: Index of the variable used for event detection.
         f_var_ix: Index of the variable used for feature readout.
-        max_event_count: Maximum number of events to accumulate.
+        max_event_count: Stop the member when its event count reaches this value.
         event_direction: Crossing direction used by threshold-style observers.
-        max_event_timestamps: Maximum number of event timestamps to retain.
-        min_amp: Minimum amplitude threshold for event acceptance.
-        min_imi: Minimum inter-event interval.
+        max_event_timestamps: Maximum records to save per event stream and member.
+        min_amp: Minimum observed range (maximum minus minimum) of the trigger
+            variable before events can count. Smaller fluctuations can count afterward.
+        min_imi: Accepted for compatibility. Has no effect on event detection.
         nhood_radius: Neighborhood radius used by neighborhood observers.
         x_up_threshold: Rising threshold for threshold-style observers.
         x_down_threshold: Falling threshold for threshold-style observers.
-        dx_up_threshold: Rising derivative threshold for threshold-style observers.
-        dx_down_threshold: Falling derivative threshold for threshold-style observers.
-        eps_dx: Small derivative tolerance used around threshold crossings.
+        dx_up_threshold: Fraction of the maximum warmup slope for the normalized
+            Schmitt up transition. Zero disables this check.
+        dx_down_threshold: Fraction of the minimum warmup slope for the normalized
+            Schmitt down transition. Zero disables this check.
+        eps_dx: Accepted for compatibility. Has no effect on event detection.
     """
 
     e_var_ix: int = _DEFAULT_EVENT_VAR_INDEX

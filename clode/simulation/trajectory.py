@@ -173,9 +173,10 @@ class TrajectorySimulator(Simulator):
 		a member fills storage before reaching the requested end time.
 
 		Args:
-			t_span: Optional time interval override for this solve.
-			update_x0: Whether to promote the final state to the next initial state
-				after the solve.
+			t_span: If given, set the requested interval and reset each
+				member's clock to its start.
+			update_x0: If true, carry each member's final state and time into
+				the next solve. The requested window advances by one duration.
 			fetch_results: Whether to fetch and return the stored trajectory output
 				immediately.
 

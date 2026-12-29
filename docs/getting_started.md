@@ -63,6 +63,8 @@ For an oscillation period, choose an [event observer](feature_extraction.md#whic
 
 ## Ensemble inputs and layout
 
+Each **ensemble member** is one simulation with its own inputs. Here one simulator runs four members, one for each value of `mu`.
+
 Use `set_ensemble` with named initial values or parameters. Scalars apply to every member. Arrays within a mapping share a shape. For a parameter grid, the last axis varies fastest. Matching named grids let you use the same indices for [inputs, summaries and diagnostics](continuation.md#match-diagnostics-to-a-parameter-grid).
 
 You can also supply a matrix with one member per row and one column per variable or parameter in declaration order. Use `set_repeat_ensemble(n)` for [repeated stochastic realizations](Ornstein-Uhlenbeck_process.md).

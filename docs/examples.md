@@ -28,6 +28,6 @@ Compare the marked events with the [observer rules](observers.md).
 
 ## Can I reproduce the result?
 
-- [Continuation](https://github.com/patrickfletcher/clODE/blob/main/examples/continuation.py) checks a long run against two windows. Read the [sampling rules](continuation.md#trajectory-windows) before changing the output stride.
+- Compare [two successive solves](https://github.com/patrickfletcher/clODE/blob/main/examples/continuation.py) with one long run. Read the [sampling rules](continuation.md#trajectory-windows) before changing the output stride.
 - [Single precision](https://github.com/patrickfletcher/clODE/blob/main/examples/single_precision_accuracy.py) uses NumPy to isolate [rounding effects](numerical_accuracy.md) on means, timestamps and peak estimates.
 - [List OpenCL devices](https://github.com/patrickfletcher/clODE/blob/main/examples/dump_opencl_info.py) before [timing the Lorenz system](https://github.com/patrickfletcher/clODE/blob/main/examples/dump_device_performance.py). This benchmark measures transient solves without trajectory storage. See [performance notes](performance_notes.md).

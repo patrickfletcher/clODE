@@ -65,7 +65,7 @@ Check that each status is `clode.SolverStatus.COMPLETED` before comparing the me
 
 - [Run your first ensemble](https://patrickfletcher.github.io/clODE/getting_started/) and [define a model](https://patrickfletcher.github.io/clODE/specifying_odes/).
 - [Measure events](https://patrickfletcher.github.io/clODE/feature_extraction/), [inspect trajectories](https://patrickfletcher.github.io/clODE/trajectory_simulation/) or [simulate stochastic systems](https://patrickfletcher.github.io/clODE/Ornstein-Uhlenbeck_process/).
-- Check [continuation and diagnostics](https://patrickfletcher.github.io/clODE/continuation/) and [numerical accuracy](https://patrickfletcher.github.io/clODE/numerical_accuracy/).
+- Check [repeated solves and diagnostics](https://patrickfletcher.github.io/clODE/continuation/) and [numerical accuracy](https://patrickfletcher.github.io/clODE/numerical_accuracy/).
 - Browse [examples](https://patrickfletcher.github.io/clODE/examples/) and the [API reference](https://patrickfletcher.github.io/clODE/api_reference/).
 
 See [Contributing](https://github.com/patrickfletcher/clODE/blob/main/CONTRIBUTING.md) for development and testing. clODE is distributed under the [MIT License](https://patrickfletcher.github.io/clODE/LICENSE/).

@@ -17,7 +17,8 @@ These are options. Keep the rationale and any selected experiments in the roadma
 - [ ] Would [threshold selection](roadmap.md#selective-threshold-outputs) generalize to other observer families at a reasonable cost?
 - [ ] Assess a read-only view of diagnostics, work counters and retained data. Define stable units and lifetimes before exposing additional state.
 - [ ] Define auxiliary variables as triggers or measurement channels, including slope semantics. Explore user-defined observables after the built-in contracts are clear.
-- [ ] Check whether the existing three-sample history is sufficient for quadratic threshold refinement. Compare sampled versus interpolated neighborhood anchors, grazing and zero-range cases. Review extremum polarity and flat turns.
+- [ ] Check whether the existing three-sample history is sufficient for quadratic threshold refinement. Review extremum polarity and flat turns.
+- [ ] When do [neighborhood returns](../docs/observers.md#how-neighborhood-returns-are-timed) mark one cycle? Compare entry and exit times with a transverse section. Vary center placement, radius and step size on slow and fast segments. Check sampled versus interpolated centers, grazing and zero-range coordinates.
 - [ ] Try full-state return pairs from directed crossings. Evaluate first passage, locking, Lyapunov exponents and other measurements against actual research needs.
 
 ## Numerical methods

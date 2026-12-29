@@ -13,11 +13,11 @@ Start with [feature extraction](feature_extraction.md) to choose and configure a
 | Threshold | A crossing in the selected direction | `event` |
 | Schmitt | An up transition | `up`, `down` |
 | Local maximum | A peak | `localmax`, `localmin` |
-| Neighborhood | An exit from a ball around the sampled state | `event` |
+| [Neighborhood return](#how-neighborhood-returns-are-timed) | An exit from a ball around the sampled state | `event` |
 
-Each interval spans two consecutive counted events. For local maxima this is the inter-maximum interval (`IMI`). The summary observer records no events.
+The `period` field measures the interval between consecutive counted events. For local maxima the corresponding field is the inter-maximum interval (`IMI`). The summary observer records no events.
 
-With `direction=clode.EventDirection.either`, consecutive crossings can be half an oscillation apart. Check that the selected event occurs once per cycle before interpreting the interval as a period. For a trajectory that crosses the same level several times per cycle, a neighborhood can distinguish passages using the other state variables.
+With `direction=clode.EventDirection.either`, consecutive crossings can be half an oscillation apart. Check that the selected event occurs once per cycle before interpreting the interval as a period.
 
 ## Observer parameters
 
@@ -26,7 +26,7 @@ Pass `observer_configuration=` when creating a simulator or call `set_observer_c
 - **Threshold** uses `threshold` and `direction`. Select rising, falling or either.
 - **Schmitt** uses `x_up_threshold >= x_down_threshold`. A positive gap reduces chatter. Equal levels still give separate up and down streams.
 - **Local maximum** uses one `event_var` for detection, stored extrema and the range gate.
-- **Neighborhood return** uses `anchor_threshold` for a falling section of `event_var`. The radius is measured in state space after scaling each coordinate by its warmup range.
+- **Neighborhood return** uses a falling crossing of `anchor_threshold` on `event_var` to select the center of the ball. The threshold is a fraction of that variable's warmup range.
 
 `max_event_count` can stop integration at the accepted endpoint that confirms an event. The solver time may therefore be later than the interpolated event. A step that also reaches the window end reports `COMPLETED`. Check the count alongside [status](continuation.md#solver-diagnostics-after-a-run).
 
@@ -37,7 +37,7 @@ Pass `observer_configuration=` when creating a simulator or call `set_observer_c
 **Choose the trigger first.** `event_var` defines the crossing, peak or anchor and the units of `min_amp`. This gate compares the observed range (maximum minus minimum) against a floor. Reusing a voltage floor of 1 for a calcium trace with a range of 0.05 suppresses every calcium trigger. The floor does not filter individual voltage spikes.
 
 - One-pass detectors use a running range from the initial sample onward. Absolute thresholds use model units.
-- Normalized detectors use fractions of the warmup range. Warmup collects accepted step endpoints, excluding the initial point, then rewinds. The live pass keeps the levels fixed. Its range gate starts with the warmup range and can expand. Check short windows and monotone traces, where omitting the initial value can matter.
+- Normalized detectors use a calibration pass (warmup) to estimate each member's range from accepted step endpoints, excluding the initial point. Measurement starts from the same initial state as calibration. The levels stay fixed, but the range used for `min_amp` can expand. Check short windows and monotone traces, where omitting the initial value can matter.
 
 **Check the boundary rule.** Interpolation estimates where an accepted step met the rule. It cannot recover all the crossings hidden inside one step.
 
@@ -52,6 +52,16 @@ Pass `observer_configuration=` when creating a simulator or call `set_observer_c
 Slope gates are optional per direction on `normalized_schmitt_trigger`. Give a fraction in `[0, 1]` of the respective warmup slope extreme. `None` or `0.0` disables a gate. The absolute Schmitt detector accepts only value boundaries.
 
 A strict slope reversal can be found on the first step. A flat start, a same-sign touch such as `+, 0, +`, and several consecutive zero slopes do not establish a turn under this rule. A final zero without a following sample is unconfirmed. See [numerical accuracy](numerical_accuracy.md#locating-peaks-and-troughs) for the interpolation method and step-size checks.
+
+### How neighborhood returns are timed
+
+During a burst, voltage can cross the same level many times. The orbit might pass near a particular combination of voltage and calcium only once per burst. Use `normalized_neighborhood_return` to time repeated visits to that region of state space.
+
+A Poincaré return map pairs successive points where the orbit crosses a section in a chosen direction. Here a falling crossing serves only to choose the center of a ball. The detector centers it on the first sampled state below the level, scales each coordinate by its warmup range and ignores coordinates with zero range.
+
+The **first exit** marks departure. To count another exit, the solver must first sample the orbit back inside the ball. The `period` field measures time from one exit to the next, including the time spent inside on the next visit. A single exit gives no evidence of a return.
+
+A fast visit can fall entirely between accepted steps. Check that the orbit visits the ball once per cycle and that the [exit times](numerical_accuracy.md#neighborhood-return-exit-times) hold up when you reduce the step size.
 
 ## Which measurements belong to a period?
 
@@ -73,7 +83,7 @@ This period has **three** voltage maxima, including the one at time 7 during the
 
 ## Missing measurements
 
-Two Schmitt up events establish a period. Measuring a dip also requires a detected trough in the feature variable.
+Two Schmitt up events complete an interval. Measuring a dip also requires a detected trough in the feature variable.
 
 - **Same variable.** A continuous voltage trace that crosses up, falls to the lower threshold and crosses up again must reach a minimum in between. A flat minimum is a known detection limitation. The [reversal rule](#how-detection-works) recognizes `−, +` and `−, 0, +`. With two or more consecutive zero slopes, as in `−, 0, 0, +`, clODE misses the trough even though it records the period.
 - **Different variables.** Voltage can rise steadily between two calcium triggers. The calcium period and a voltage peak count of zero are well defined, but the voltage has no intervening trough.

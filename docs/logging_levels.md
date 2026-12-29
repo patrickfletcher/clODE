@@ -49,7 +49,7 @@ The following are explicit report helpers, not logger-driven output:
 
 - `clode.print_opencl()`
 - `simulator.print_devices()`
-- `simulator.print_status()`
+- `simulator.print_status()` describes the model, precision, method and device. Use [`simulator.get_status()`](continuation.md#solver-diagnostics-after-a-run) to see why each member stopped.
 
 They print when you call them, regardless of the configured log level.
 

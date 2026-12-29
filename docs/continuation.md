@@ -1,24 +1,19 @@
-# Continuation and repeated runs
+<div id="continuation-and-repeated-runs"></div>
 
-With the default `update_x0=True`, the next solve starts at each member’s previous final state and attained time. **Each member gets another full requested duration**, even if it stopped early.
+# Continue integrating from the last state
+
+Call `transient()`, `trajectory()` or `features()` again to advance in time. With the default `update_x0=True`, each member starts the next solve from the state and time it reached. **Each member gets another full requested duration**, even if it stopped early.
 
 ## What continues automatically
 
-By default, repeated calls preserve and advance solver-side state:
-
-- `transient()`, `trajectory()`, and `features()` all continue both state and time when `update_x0=True`
-- device `dt` is preserved as continuation or controller state
-- RNG state is preserved
-- `FeatureSimulator` also preserves persistent observer state unless you explicitly reinitialize it
+Repeated calls also keep the adaptive solver's proposed next step size and the state of the random number generator. A second `features()` call normally extends the same [observation](#feature-windows-and-observer-state).
 
 Passing `update_x0=False` skips the state and time handoff. The controller, random stream and observer can still advance. Use a fresh simulator and the same inputs and seed for a replay.
 
 ## Requested window versus attained time
 
-Two public time views are intentionally different:
-
-- `get_tspan()` returns the nominal requested window stored on the simulator
-- `get_final_time()` returns the attained absolute final time for each ensemble member from the last solve
+- `get_tspan()` returns the requested window for the next solve.
+- `get_final_time()` returns the time each member reached in the last solve.
 
 Suppose the first window is [0, 10]. One member stops at time 6 and another reaches 10. The next nominal window is [10, 20]. Without further stops or overshoot, a second call takes those members to **16 and 20**. To compare all members at time 10, inspect their status and attained times before continuing.
 
@@ -26,7 +21,7 @@ Suppose the first window is [0, 10]. One member stops at time 6 and another reac
 
 ## Adaptive step limits
 
-BS23 and Dormand–Prince limit each trial to the remaining duration of the current window and to `dtmax`. This includes the initial trial, retries after an error estimate is too large, and the first step after continuation. For example, with `t_span=(0, 0.0625)` and `dt=0.25`, the largest first trial is 0.0625. If the error check passes, the solve finishes in one step. Fixed-step methods keep their configured width and can overshoot.
+BS23 and Dormand–Prince limit each trial to the remaining duration of the current window and to `dtmax`. This includes the first step of each window and retries after an error estimate is too large. For example, with `t_span=(0, 0.0625)` and `dt=0.25`, the largest first trial is 0.0625. If the error check passes, the solve finishes in one step. Fixed-step methods keep their configured width and can overshoot.
 
 The controller normally uses a minimum step of 16 spacings between representable times in the forward direction. This applies on either side of zero. A smaller `dtmax` or final interval takes precedence. If a trial at or below that minimum fails the error check, the member reports `STEPPER_FAILED`. If the step cannot advance the absolute time in the selected precision, it reports `NO_PROGRESS`. Neither case accepts the trial state.
 
@@ -34,11 +29,9 @@ BS23 and Dormand–Prince also reject a trial if any candidate state component, 
 
 ## The explicit controls
 
-- `set_tspan((start, end))` resets both the nominal requested window and the hidden solver timebase to `start`
-- `shift_x0()` promotes `xf -> x0` without changing the nominal requested window
-- `shift_tspan()` advances the nominal requested window by one duration and continues the solver-owned timebase from the attained per-item `tf`
-
-These helpers are useful when you want to split the state and time handoff yourself instead of relying on the default repeated-call behavior.
+- `set_tspan((start, end))` sets the requested window and resets every member's clock to `start`. Passing `t_span=` to a solve does the same.
+- `shift_x0()` makes each member's final state its next initial state without changing the time.
+- `shift_tspan()` advances the requested window by one duration and starts each member at the time it reached.
 
 Both shift methods require a current solve result, even if you defer fetching it. They raise `ValueError` before the first solve or after an input reset invalidates the result. An early stop still produces a result. Check `get_status()` before deciding whether to continue.
 
@@ -56,7 +49,9 @@ simulator.features()
 
 With the default `update_x0=True`, each call continues the previous one.
 
-### Reset or branch to a new shared start time
+<div id="reset-or-branch-to-a-new-shared-start-time"></div>
+
+### Set a shared start time
 
 Use `set_tspan()` when you want the next solve to use a specific shared absolute start time:
 
@@ -87,7 +82,7 @@ Every call restarts the `nout` counter. With `nout=3`, eight fixed steps save st
 
 ## Feature windows and observer state
 
-Each `features()` call normally extends the observation. Use `initialize_observer=True` to begin a new observation on the current state. Normalized detectors then repeat their warmup.
+Each `features()` call normally extends the observation. Use `initialize_observer=True` to begin a new observation on the current state. Normalized detectors then repeat their calibration pass (warmup).
 
 An event stop applies to the call in which it occurs. A later call can advance that member again. Check [counts and measurement validity](observers.md#missing-measurements) before extending the window.
 
@@ -97,7 +92,7 @@ An event stop applies to the call in which it occurs. A later call can advance t
 - `get_final_time()` returns the attained time
 - `get_step_count()` returns accepted step counts
 - `get_last_accepted_dt()` returns the width of the last accepted step
-- `get_dt()` returns the continuation step size currently stored on the device
+- `get_dt()` returns the fixed step size or the adaptive solver's proposed next step size
 
 | `clode.SolverStatus` | What happened |
 | --- | --- |
@@ -126,4 +121,4 @@ For the detailed demonstrations and tradeoffs, see [numerical_accuracy.md](numer
 
 ## Runnable example
 
-The repository includes a full example script in `examples/continuation.py` that compares a single long run against split-window continuation for both `TrajectorySimulator` and `FeatureSimulator`.
+The script `examples/continuation.py` compares one long run with two successive solves for both `TrajectorySimulator` and `FeatureSimulator`.
