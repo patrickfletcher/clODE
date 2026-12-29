@@ -10,7 +10,7 @@ clODE solves independent initial value problems on one OpenCL device per simulat
 | Save sampled states, slopes and auxiliary values | [TrajectorySimulator](../clode/simulation/trajectory.py) · `trajectory()` | [Per-member storage and stops](../test/core_numerics/test_trajectory.py) |
 | Compute reductions or detect events on the device | [FeatureSimulator](../clode/simulation/features.py) · `features()` | [Measurements](../test/test_features.py) |
 
-Each path has its own integration loop. A trajectory call after a feature run starts another solve. See [continuation](reference/continuation.md) before trying to reproduce an observed event. Combined capture and selected trace channels are [proposed work](roadmap.md#design-the-solve-around-the-result).
+Each path has its own integration loop. A trajectory call after a feature run starts another solve. See [continuation](reference/continuation.md) before trying to reproduce an observed event. Combined capture and selected trace channels are [proposed work](plans/unified-solver.md).
 
 ## Follow a problem through the package
 
@@ -35,6 +35,8 @@ Each path has its own integration loop. A trajectory call after a feature run st
 Compare [executor lifetime tests](../test/test_opencl_executors.py) with [public contracts](../test/test_simulation_contracts.py) for both eager and deferred reads.
 
 ## Compatibility
+
+We plan to [remove the old adapters](api.md#adapters-to-remove) in one release. The rules below apply until then.
 
 Use [top-level imports](../clode/__init__.py) and the [public API](../docs/api_reference.md) in new examples. Keep the three simulator entry points and existing flat re-exports working during internal moves. These include `clode.solver`, `clode.features`, `clode.trajectory`, `clode.types`, `clode.function_converter`, `clode.xpp_parser` and `clode.opencl_builtins`. Check accepted inputs, defaults, names and shapes with existing users. A deprecation needs a supported replacement, migration guidance and tests.
 

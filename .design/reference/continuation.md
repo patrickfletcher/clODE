@@ -1,6 +1,6 @@
 # Time across solves
 
-With default continuation, every member gets another window, including members that stopped early. The [user guide](../../docs/continuation.md) shows how to continue and reset a solve. [Finishing a single run across launches](../roadmap.md#finish-an-ensemble-run-across-launches) is a proposal.
+With default continuation, every member gets another window, including members that stopped early. The [user guide](../../docs/continuation.md) shows how to continue and reset a solve. [Finishing a single run across launches](../plans/long-runs.md) is a proposal.
 
 ## What continues
 

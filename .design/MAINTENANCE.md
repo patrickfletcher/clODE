@@ -9,12 +9,27 @@ Keep what helps someone make a decision, change the software safely or interpret
 | Scientific meaning or supported behavior | The implementation, a test that would catch the error and the relevant user guide. Keep any lasting implementation constraint in the matching [technical reference](README.md#technical-references). |
 | Package capability, ownership or compatibility | [Architecture](architecture.md) |
 | Project boundary or decision criterion | [Principles](principles.md) |
-| Research priorities | [Current focus](roadmap.md#current-focus). Change it when the research needs or priorities change. |
-| Work we intend to pursue | In the relevant [work stream](roadmap.md#development-direction), identify a useful first change, what it depends on and how to judge it. Keep open API decisions visible. Small fixes can go straight to a patch and a check. |
-| Uncommitted possibility | [Ideas](ideas.md). Merge duplicates. Move selected work to the roadmap and leave only unresolved alternatives here. |
+| Priorities, order or status of work | [Roadmap](roadmap.md) only. Plans and other pages link to it. |
+| How a stream will be built and checked | Its [plan](plans/). Add one when the detail no longer fits in a roadmap row. |
+| Public call, result shape or default | [API design](api.md#decisions). Move the row to **Settled** once agreed. |
+| Bug or limit that isn't being fixed now | [Known issues](known-issues.md). Small fixes can go straight to a patch and a check. |
+| Any idea | [Ideas](ideas.md). Merge duplicates. Keep every idea until the scope review, even when it is also on the roadmap. |
+| What another application needs | [Applications](plans/applications.md). Keep the application's own plans in its repository. |
 | Path or working practice | Update its readers, including [agent guidance](#agent-guidance). Check literal paths as well as links. |
 
-When work lands, remove the completed item, record supported behavior where readers need it and update any remaining dependencies. For example, keep the [readback rule](reference/opencl.md#output-validity-and-readback) with the test that exposes the risk of widening unwritten trajectory slots. The debugging timeline belongs in Git.
+## Keep the roadmap current
+
+- **Starting.** Check [what touches what](roadmap.md#what-touches-what) for overlap with work in progress. Link the issue or PR from the row.
+- **Exploring.** Write the question before starting. Finish with a short answer in the plan, then mark the next job Ready, Decide or dropped.
+- **Deciding.** Record the answer in [API design](api.md#decisions) and change the waiting rows to **Ready**.
+- **Finishing.** Remove the row and any known issue it fixed. Update rows that waited for it and move the next job up. Record supported behavior where readers need it. For example, the [readback rule](reference/opencl.md#output-validity-and-readback) stays with the test that catches the error. The debugging timeline belongs in Git.
+- **Before a release.** Check that every **Now** row is still wanted and every **Ready** row really is.
+
+Keep only one or two jobs in **Now** for each stream unless they are small. Remove a plan when its work is done.
+
+## Before removing an idea
+
+Rewrites can drop ideas by accident. When you shorten or replace a page, check that each idea from the old version is still in [ideas](ideas.md), a plan or the roadmap. Cut ideas only in a scope review, and say so in the commit.
 
 ## Agent guidance
 
@@ -48,6 +63,7 @@ Keep large timing studies and device-specific experiments in scripts. Check equa
 
 ## Review a change
 
+- Keep a neutral, professional tone. Refer to roles or projects instead of people. Present an untested idea as a question or an option, and support any comparison with evidence.
 - Verify claims against code and tests. Flag changes to defaults, result meaning or priorities for review. Label proposals and preserve uncertainties.
 - Add a page only for a distinct recurring question. Link it from the entry point. Follow affected links in a fresh checkout.
 - Remove superseded instructions and completed checklists in the same change. Keep scratch files out of version control.

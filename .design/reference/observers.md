@@ -52,4 +52,4 @@ Check [shared interpolation helpers](../../clode/kernels/clODE_utilities.cl) wit
 
 For event detectors, `max_event_count` controls stopping. `max_event_timestamps` limits retained records, which can include times, states and auxiliary values. Events beyond storage capacity can still contribute to summaries. A primary count alone cannot identify every valid secondary record. Preserve [dense table writes](opencl.md#output-validity-and-readback) and test zero auxiliaries separately from zero retained slots.
 
-Check [configuration, warmup and deferred results](../../test/test_simulation_contracts.py) alongside [kernel helpers](../../test/kernel_components/test_kernel_math.py). [Selective threshold outputs](../roadmap.md#selective-threshold-outputs) are a proposed experiment.
+Check [configuration, warmup and deferred results](../../test/test_simulation_contracts.py) alongside [kernel helpers](../../test/kernel_components/test_kernel_math.py). [Selective threshold outputs](../plans/unified-solver.md#selective-threshold-outputs) are a proposed experiment.

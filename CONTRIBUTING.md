@@ -64,7 +64,7 @@ See [test selection and evidence](test/README.md) for the scope of each bundle.
 
 ## Documentation and project direction
 
-Start with the [maintainer guide](.design/README.md) for design decisions and open work. Update the smallest relevant page when changing behavior, evidence or priorities. Keep durable lessons with the decisions they inform. Git holds historical plans.
+Start with the [maintainer guide](.design/README.md) for design decisions and open work. The [roadmap](.design/roadmap.md#work-streams) shows what is ready and [known issues](.design/known-issues.md) lists bugs to fix. Update the smallest relevant page when changing behavior, evidence or priorities. Keep durable lessons with the decisions they inform. Git holds historical plans.
 
 The [README](README.md) doubles as the package index description. Use absolute links there. Put usage and interpretation in the [user guides](docs/index.md) and research claims in the [paper](paper/paper.md).
 

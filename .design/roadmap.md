@@ -1,106 +1,151 @@
-# Development roadmap
+# Roadmap
+
+What we're working on, what comes next and what each job waits for. [Known issues](known-issues.md) lists bugs and limits. [API design](api.md) holds the choices that affect calls and results. [Ideas](ideas.md) collects everything else.
+
+**Scope is not settled yet.** We are gathering [all the ideas](ideas.md) before deciding what to keep, park or cut. Expect *Next* and *Later* to change after that review.
 
 ## Current focus
 
-**Our main API priority is a unified solver.** We want to request features and trajectories from the same integration. Today these take [separate solves](architecture.md#choose-a-solve). That matters when we want to see the particular burst or noise realization that gave us a measurement.
+clODE is developed first for the research of its developers and their collaborators. [Gridtool](plans/applications.md#gridtool), a separate project, will help identify what the API needs.
 
-Three uses of clODE guide the design.
+1. **Fix what is wrong today.** Shared noise paths and blow-ups reported as complete can mislead someone now. Each fix is small.
+2. **Understand the kernels.** Learn what final state, features and traces can share, and what each choice costs to build and run.
+3. **Settle the API and remove the old adapters.** Do it early, in one planned release, and test it with projects that depend on clODE.
+4. **Build on that.** Longer runs, better methods and new measurements should then add options without breaking calls.
 
-| What we do | What we need from the API |
-| --- | --- |
-| [Count spikes across a parameter grid](../docs/spike_counting.md) and inspect a change in the pattern. | Find the exact parameter pair, see how the transient and measurement ended, and compare the counted events with voltage. A point chosen after seeing the map may need a new solve. |
-| Sample a high-dimensional parameter space, build a model database and filter the feature table later. | Keep a compact row per model with its ID, measurements and diagnostics. Recover the inputs for a region of interest after sorting, filtering or running in batches. |
-| Inspect an event in a [stochastic simulation](../docs/Ornstein-Uhlenbeck_process.md). | Save the trace alongside the measurements, or know exactly when a rerun reproduces the same random path. |
+**What deserves to go early?** A job that fixes wrong answers, that would break people's scripts if done later, or that several other jobs wait on.
 
-## Development direction
+## What touches what
 
-The following work can start in parallel. Keep the [existing calls and defaults](architecture.md#compatibility) working while comparing alternatives.
+Check this before running two jobs side by side. Two jobs that change the same column are easier one after the other.
 
-| Work | First contribution | Design question |
-| --- | --- | --- |
-| [Unified solver](#design-the-solve-around-the-result) | Prototype four output combinations with fixed-step RK4. | How much of the integration loop can we share at an acceptable cost? |
-| [Run diagnostics](#inspect-a-run-and-adjust-the-limits) | Update the spike-counting script with the current getters. | Can we explain each blank cell and identify which limit to adjust? |
-| [Model databases](#make-larger-studies-reproducible) | Filter a table and rerun selected rows. | Which identifiers and settings must accompany the measurements? |
-| [Long runs](#finish-an-ensemble-run-across-launches) | Measure launch duration, peak memory and transfers. | Would shorter launches, smaller batches or streaming help most? |
-| [Numerical methods](#broaden-the-numerical-range) | Compare controllers with the method held fixed. | How much work does each take at the same accuracy? |
+| Stream | Calls and settings | Results | Solve loop | Steppers | Building and buffers |
+| --- | --- | --- | --- | --- | --- |
+| One solver | Changes | Changes | Changes | | Changes |
+| Kernels and compilation | | | May reorganize | May reorganize | Changes |
+| API and defaults | Changes | Changes | | Blow-up check | Faster return |
+| Long and large runs | Adds | Adds partial results | Changes | | Changes |
+| Numerical methods | Adds method settings | | If a controller keeps history | Changes | If a controller keeps history |
+| Measurements | Adds | Adds fields | | | |
+| Random numbers and sampling | Changes seeded results | | New generator only | Stochastic Euler | Generator state |
+| Models and import | Adds formats | | | If it supplies Jacobians | Model source |
 
-## Design the solve around the result
+The solve loop is the busy one. The code that loads a member and steps it is written out separately in [transient](../clode/kernels/transient.cl), [trajectory](../clode/kernels/trajectory.cl), [features](../clode/kernels/features.cl) and [observer warmup](../clode/kernels/initializeObserver.cl). Sharing it first avoids making the same change four times.
 
-For a spike map we might want counts for every member and voltage traces for just a few. For a database we may need only a few feature columns. Would it be simpler to add optional traces to `features()` or let one solve call accept separate requests for features and traces?
+## Work streams
 
-A shared Python API, a shared integration loop and the number of device launches are separate decisions. A normalized detector can still need a calibration pass.
+This is the only place that tracks status. Linked plans hold the detail. When a job is done, remove its row and update the jobs that waited for it.
 
-**First internal prototype.** Try a common loop specialized for each request. Use RK4, a directed threshold and one named trace channel. Include a crossing between samples and a member that never crosses. Compare with the three existing kernels.
+- **Size.** *Small* is one PR in one area. *Medium* needs a comparison or touches several areas. *Large* takes several PRs and a plan.
+- **State.**
+  - *Ready* can start now, and we know how to tell it worked.
+  - *Explore* means we don't know enough yet. It ends with a short written answer, not a feature.
+  - *Decide* means we know the options and someone has to choose.
+  - *Waits* needs another job to finish first.
 
-| Request | Compare with |
-| --- | --- |
-| Final state and diagnostics | [`transient()`](../clode/kernels/transient.cl), including the cost of the simplest path |
-| Count and retain crossings | [`features()`](../clode/kernels/features.cl), including counts after retained slots fill |
-| Save one trace channel | [`trajectory()`](../clode/kernels/trajectory.cl), including the initial sample, stride and valid length |
-| Save crossings and the trace together | Both controls over the same steps. Recover the event time from the bracketing steps and check the state when the run stops. |
+Use *Explore* when a job can't be described clearly yet.
 
-Check member order, attained time, stop reason, accepted steps and the next call. Compare build time, execution, memory, writes, readback and register use where available. If simple solves suffer, try sharing just the accepted-step and stop logic. Use the comparison to choose an implementation while keeping public syntax open.
+### One solver
 
-**API decision.** When a trace fills, should the member stop, return a partial trace while measurement continues, or stream samples in pages? Check an event at a save point. Extend the comparison to stochastic Euler, persistent and normalized observers, and adaptive retries. Rejected steps must leave measurements and sampling untouched.
+Get features, traces or both from the same steps. Save traces only for chosen members. [Plan](plans/unified-solver.md)
 
-### Stochastic capture and replay
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Now** | Compare ways to organize the kernels, with a small RK4 prototype | Medium | Explore |
+| **Next** | Move the existing solves onto the chosen design | Large | Waits for the comparison |
+| **Next** | Offer features and traces from one public call | Medium | [Decide](api.md#open) |
+| **Later** | Save only chosen variables, for chosen members | Medium | Waits for the new design |
+| **Later** | Output at requested times | Medium | Waits for the new design |
 
-For traces chosen in advance, record both outputs from the same accepted steps. For a member chosen after filtering, test replay explicitly. The [current seed initialization](../clode/_opencl/executors.py) depends on ensemble size and row position. A seed alone cannot identify a path after rebatching.
+### Kernels and compilation
 
-Compare a full ensemble with a selected row, reordered rows and uneven batches. Hold the model, starting state, step schedule, precision and device fixed. Check samples and measurements against the same realization. Decide whether streams should follow stable member IDs and what information a caller would need to save. [Seeded repeated solves](../test/core_numerics/test_stochastic.py) cover a narrower case.
+Know what we compile, what can be reused and what it costs. [Plan](plans/kernels.md)
 
-### Selective threshold outputs
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Now** | Share compiled programs between simulators | Small | Ready |
+| **Next** | Keep compiled programs between Python sessions | Small | Explore |
+| **Next** | Measure build time, registers and memory for each method and observer | Medium | Explore |
+| **Next** | Decide what is fixed at build time and what can be linked or generated | Medium | Waits for the measurements |
 
-A database may need only counts and interval statistics. Compare both [threshold detectors](reference/observers.md#returned-fields) with full output. Try omitting each group separately.
+### API and defaults
 
-- Event counts, times and retained coordinates
-- Period, amplitude and maxima summaries
-- State and auxiliary reductions and slope extrema
+Clear calls, sensible defaults and no hidden failures. [API design](api.md)
 
-Preserve internal counters and history even when a column is omitted. Check field names, order, shapes, build keys and persistent layout with zero, one and excess events, including across calls. Measure device storage and transfer savings before extending selection to other families.
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Now** | [Report a blow-up in fixed-step solves](known-issues.md#a-blow-up-can-be-reported-as-completed) | Small | Ready |
+| **Now** | [Return results without building Python lists](known-issues.md#limits-to-plan-around) | Small | Ready |
+| **Now** | Choose the small defaults: early stops, trace storage, step limits, conflicting settings and starting state | Small | [Decide](api.md#open) |
+| **Next** | List [the adapters to remove](api.md#adapters-to-remove), their replacements and who uses them | Small | Ready |
+| **Next** | Settle where settings live and what a solve returns | Medium | [Decide](api.md#open) |
+| **Next** | Release the new API without the adapters | Large | Waits for those choices |
 
-## Inspect a run and adjust the limits
+### Long and large runs
 
-The [spike-counting script](../examples/spike_counting.py) plots a square grid without checking how each solve ended. Follow the [guide](../docs/spike_counting.md#interpret-the-plots) on a rectangular grid. Save the transient status before measuring. Summarize stop reasons and show a selected cell's inputs, time reached, event count and reason for exclusion.
+See how a run is going, stop it and keep the work already done. [Plan](plans/long-runs.md)
 
-An early stop at the requested event count can be a success. A member that reached the end of the window may still have too few events for an interval. Check a quiet cell, a complete interval and an exhausted step budget using event counts alongside [`get_status()` and `get_final_time()`](../clode/simulation/base.py). The [grid and stop tests](../test/test_simulation_contracts.py) cover the underlying diagnostics.
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Now** | Add a helper that runs in pieces, with progress and cancel | Medium | [Decide](plans/long-runs.md#open-questions) how it looks |
+| **Next** | Leave finished members alone, so pieces work with an event goal | Medium | Waits for the new kernel design |
+| **Next** | Split an ensemble into batches that fit in memory | Medium | Waits for the seeding fix |
+| **Later** | Stream trace pages and overlap copies | Large | Waits for pieces |
 
-Two decisions can follow the script change.
+### Numerical methods
 
-- **Reporting.** Should a solve warn once about unexpected stops or leave reporting to an explicit summary? Compare interactive use with a batch job that collects affected rows. Leave scientific decisions about which measurements to use with the caller.
-- **Defaults and overrides.** Today `get_solver_parameters()` reports [step and storage limits](../clode/simulation/params.py). [Observer settings](reference/observers.md) control event goals and retention. Decide which settings should persist on a simulator, which a caller can override for one solve and how to inspect the values actually used.
+Go beyond basic explicit methods, tested on standard published problems. [Plan](plans/numerics.md)
 
-## Make larger studies reproducible
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Now** | Add standard test problems and record how today's methods do | Medium | Ready |
+| **Next** | Compare step-size controllers | Medium | Waits for the test problems |
+| **Next** | Try one stabilized explicit and one linearly implicit method | Large | Explore |
+| **Next** | Choose how a Jacobian reaches clODE from another package | Small | Explore |
+| **Later** | Decide on fully implicit methods | Medium | Waits for those trials |
 
-**First comparison.** Run a table of parameter combinations with repeated rows, once together and once in uneven batches. Keep a distinct ID for each sample. Filter and reorder the feature table, recover selected input rows by ID and reproduce their deterministic measurements. Check the same mapping for a [rectangular grid](reference/opencl.md#member-indexing-and-device-layout).
+### Measurements
 
-Use that example to decide what clODE should return and what the [database application](principles.md#library-boundaries) should store. Include model and run settings, sampling design, initial conditions and measurement definitions. Compare paired samples, grids, repeated settings, Latin hypercubes and low-discrepancy designs as needs arise.
+Ask new scientific questions on the device.
 
-Keep the experimental protocol explicit. Transient, calibration, observation and timed parameter changes have different effects on state and physical time. Check forcing phase across a parameter switch and across a pause in execution.
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Next** | Build a return map from saved crossing states | Small | Ready |
+| **Later** | [Custom event detectors in Python (#45)](https://github.com/patrickfletcher/clODE/issues/45) | Large | Explore, after the new kernel design |
 
-## Finish an ensemble run across launches
+### Random numbers and sampling
 
-**Goal.** Run large ensembles for long times while keeping the workstation responsive and memory use bounded. Today [repeating a solve](reference/continuation.md) gives every member another window. The [executors](../clode/_opencl/executors.py) wait for the queue to finish. Start by measuring the longest wait, peak host and device memory, transfer time and total time on a representative run.
+Make noise reproducible for each member, using established libraries. [Plan](plans/random-numbers.md)
 
-| Problem | First change to compare | What to check |
-| --- | --- | --- |
-| A long launch ties up the device | Return control between bounded chunks of work. Report progress and allow cancellation there. | Measure time to regain control and throughput. Expose partial results. Resume only pending members. |
-| The ensemble exceeds device memory | Size batches from [actual allocations](../clode/_opencl/buffers.py). Reuse buffers. | Preserve [sample IDs](#make-larger-studies-reproducible), [random streams](#stochastic-capture-and-replay) and result order through a short final batch. |
-| A long trace fills storage | Drain pages of samples while the observation continues. | Preserve stride and event history across page boundaries. Detect a page that cannot make progress. |
-| Transfers leave the device idle | Compare serial copies with queued reads and writes using alternating buffers and explicit dependencies. | Verify [valid output ranges](reference/opencl.md#output-validity-and-readback) and buffer lifetimes. Measure actual overlap and its memory cost. |
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Now** | [Give each member its own noise path and keep the seed after a resize](plans/random-numbers.md#1-fix-seeding) | Small | Ready |
+| **Next** | [Show how a little noise blurs a feature](plans/random-numbers.md#show-what-noise-does) | Small | Waits for the seeding fix |
+| **Later** | [Compare Philox with the current generator](plans/random-numbers.md#2-try-a-counter-based-generator) | Medium | Explore |
+| **Later** | [Use SciPy's sampling designs in an example](plans/random-numbers.md#3-sample-parameters) | Small | Ready |
 
-Define completion before implementing resume. Use a deadline, a cumulative event goal with a finite search bound, or both. Preserve finished and failed members. Distinguish resumable pauses from hard limits. Handle overshoot, simultaneous event and time completion, cancellation and lack of progress.
+### Applications
 
-Compare one aligned run with unequal chunks, including an event at a join, a quiet member and a failure. Preserve state, physical time, step proposal, random stream, observer history and sampling phase. With `nout=3`, eight steps split after step four should still save steps 0, 3 and 6. [Ordinary calls](../docs/continuation.md#trajectory-windows) restart the stride. Check adaptive accuracy against a reference because shortening a window can change the steps.
+Learn what clODE needs by writing small versions of real applications. The applications themselves live elsewhere. [Plan](plans/applications.md)
 
-## Broaden the numerical range
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Next** | Write short scripts that behave like an explorer and a database | Medium | Ready |
 
-Numerical work can proceed alongside the API work. Compare method definitions, low-storage implementations and step-size control. Check coefficients against established tableaux. Hold the method fixed when testing a controller and compare work and failures at [matched accuracy](reference/validation.md).
+### Models and import
 
-Stiff problems are a core goal. Test Jacobians and small linear solves before evaluating a linearly implicit stepper. A fully implicit path also needs nonlinear convergence and failure rules. Measure accuracy, failures and device cost on mixed ensembles.
+Decide what to exchange with other tools, and what to do with a model before generating its kernel. [Plan](plans/models.md)
 
-## Extend analysis and exchange where needed
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Next** | [Which formats and frameworks to support](plans/models.md#which-formats-and-frameworks) for input and output | Medium | Explore |
+| **Next** | Whether [a shared model representation](plans/models.md#a-shared-model-representation) would help kernels, numerics and import | Medium | Explore |
+| **Later** | Finish or improve XPP import. A Lark-based parser is one option. | Medium | Waits for the first question |
 
-Use retained event states to explore return maps. Let repeated scientific needs guide new on-device measurements and later user-defined observers. Jacobians and residual solves could support equilibria, nullclines or stability studies, each with separate validation.
+### Tests, docs and paper
 
-Build on the existing XPP subset with checked model import and exchange. Verify equations, defaults, units and trajectories before attempting a handoff for branch continuation. Use external applications to test whether a headless script can reproduce a selected result without private buffers.
+| | Job | Size | State |
+| --- | --- | --- | --- |
+| **Now** | [Update the spike-counting script, and repair or retire the sine example](known-issues.md#examples-and-tests) | Small | Ready |
+| **Next** | [Run the executor tests in a named bundle](known-issues.md#examples-and-tests) | Small | Ready |
+| **Later** | Submit a short [JOSS paper](reference/validation.md#evidence-for-a-paper) | Medium | Waits for the new API |
