@@ -9,12 +9,12 @@ Keep what helps someone make a decision, change the software safely or interpret
 | Scientific meaning or supported behavior | The implementation, a test that would catch the error and the relevant user guide. Keep any lasting implementation constraint in the matching [technical reference](README.md#technical-references). |
 | Package capability, ownership or compatibility | [Architecture](architecture.md) |
 | Project boundary or decision criterion | [Principles](principles.md) |
-| Chosen direction, dependencies or a proposed comparison | [Roadmap](roadmap.md) |
-| Immediate task | Replace [Current focus](roadmap.md#current-focus) with one question, a way to check it and a stopping condition. |
-| Uncommitted possibility | [Ideas](ideas.md). Merge duplicates. When selected, move the plan to the roadmap. Remove resolved questions once the answer is recorded where it matters. |
+| Research priorities | [Current focus](roadmap.md#current-focus). Change it when the research needs or priorities change. |
+| Work we intend to pursue | In the relevant [work stream](roadmap.md#development-direction), identify a useful first change, what it depends on and how to judge it. Keep open API decisions visible. Small fixes can go straight to a patch and a check. |
+| Uncommitted possibility | [Ideas](ideas.md). Merge duplicates. Move selected work to the roadmap and leave only unresolved alternatives here. |
 | Path or working practice | Update its readers, including [agent guidance](#agent-guidance). Check literal paths as well as links. |
 
-Keep a lesson where it constrains future work. For example, link the [readback rule](reference/opencl.md#output-validity-and-readback) to the test that exposes the risk of widening unwritten trajectory slots. The debugging timeline belongs in Git.
+When work lands, remove the completed item, record supported behavior where readers need it and update any remaining dependencies. For example, keep the [readback rule](reference/opencl.md#output-validity-and-readback) with the test that exposes the risk of widening unwritten trajectory slots. The debugging timeline belongs in Git.
 
 ## Agent guidance
 

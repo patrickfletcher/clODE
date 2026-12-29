@@ -2,67 +2,102 @@
 
 ## Current focus
 
-**Try one research workflow with the released API.** What must a researcher be able to request from an ensemble solve, and how can we check the answer? The model and eventual tutorial remain open.
+**Our main API priority is a unified solver.** We want to request features and trajectories from the same integration. Today these take [separate solves](architecture.md#choose-a-solve). That matters when we want to see the particular burst or noise realization that gave us a measurement.
 
-1. Pick a recurring task and a plausible wrong answer, such as a map cell attributed to the wrong member or an incomplete interval reported as a measurement.
-2. Run the smallest headless calculation that distinguishes the outcomes. Record inputs, method, precision, device, observation window and retained fields. Check the relevant member, time, status and measurement against an [independent reference](reference/validation.md).
-3. Explain how a colleague would use the result. Identify any missing information, unnecessary output or need to rerun. Distinguish inspecting a captured trajectory from simulating it again.
+Three uses of clODE guide the design.
 
-**Stop when** a reader can reproduce and interpret the result or reproduce a specific obstacle. Decide whether to keep a regression, a tutorial, both or neither. Recommend one follow-up. A documentation change may suffice. Check a proposed interface against a second, contrasting workflow before committing to it. Leave API changes, kernel rewrites and solver development outside this trial.
+| What we do | What we need from the API |
+| --- | --- |
+| [Count spikes across a parameter grid](../docs/spike_counting.md) and inspect a change in the pattern. | Find the exact parameter pair, see how the transient and measurement ended, and compare the counted events with voltage. A point chosen after seeing the map may need a new solve. |
+| Sample a high-dimensional parameter space, build a model database and filter the feature table later. | Keep a compact row per model with its ID, measurements and diagnostics. Recover the inputs for a region of interest after sorting, filtering or running in batches. |
+| Inspect an event in a [stochastic simulation](../docs/Ornstein-Uhlenbeck_process.md). | Save the trace alongside the measurements, or know exactly when a rerun reproduces the same random path. |
 
 ## Development direction
 
-Use the [principles](principles.md) to judge the proposals below against the [current architecture](architecture.md). The order reflects dependencies. Numerical work can proceed alongside the output design. Keep uncommitted possibilities in [open questions](ideas.md).
+The following work can start in parallel. Keep the [existing calls and defaults](architecture.md#compatibility) working while comparing alternatives.
+
+| Work | First contribution | Design question |
+| --- | --- | --- |
+| [Unified solver](#design-the-solve-around-the-result) | Prototype four output combinations with fixed-step RK4. | How much of the integration loop can we share at an acceptable cost? |
+| [Run diagnostics](#inspect-a-run-and-adjust-the-limits) | Update the spike-counting script with the current getters. | Can we explain each blank cell and identify which limit to adjust? |
+| [Model databases](#make-larger-studies-reproducible) | Filter a table and rerun selected rows. | Which identifiers and settings must accompany the measurements? |
+| [Long runs](#finish-an-ensemble-run-across-launches) | Measure launch duration, peak memory and transfers. | Would shorter launches, smaller batches or streaming help most? |
+| [Numerical methods](#broaden-the-numerical-range) | Compare controllers with the method held fixed. | How much work does each take at the same accuracy? |
 
 ## Design the solve around the result
 
-An ensemble member may need a final state, diagnostics, measurements and selected trajectory coordinates from the same run. Specify what the caller requests, what the solver needs internally and what gets saved, transferred and reported. Preserve the three entry points and full-output defaults.
+For a spike map we might want counts for every member and voltage traces for just a few. For a database we may need only a few feature columns. Would it be simpler to add optional traces to `features()` or let one solve call accept separate requests for features and traces?
 
-**Proposed comparison.** Start with a small fixed-step prototype. Use the existing paths as controls. Compare final state alone, trajectories, features and an event with a selected trace. Check member order, fields, state, `tf`, stop reasons, accepted steps and continuation. Measure build and execution time, memory, writes, readback and register pressure where available.
+A shared Python API, a shared integration loop and the number of device launches are separate decisions. A normalized detector can still need a calibration pass.
 
-A common loop could keep accepted-step rules consistent across kernels. Specialized builds could keep the simplest path inexpensive. Separate initialization and warmup launches remain possible. If sharing a loop adds costs or constrains observers, share narrower operations. Extend a promising design to adaptive retries, persistent observers and stochastic streams in tested increments.
+**First internal prototype.** Try a common loop specialized for each request. Use RK4, a directed threshold and one named trace channel. Include a crossing between samples and a member that never crosses. Compare with the three existing kernels.
+
+| Request | Compare with |
+| --- | --- |
+| Final state and diagnostics | [`transient()`](../clode/kernels/transient.cl), including the cost of the simplest path |
+| Count and retain crossings | [`features()`](../clode/kernels/features.cl), including counts after retained slots fill |
+| Save one trace channel | [`trajectory()`](../clode/kernels/trajectory.cl), including the initial sample, stride and valid length |
+| Save crossings and the trace together | Both controls over the same steps. Recover the event time from the bracketing steps and check the state when the run stops. |
+
+Check member order, attained time, stop reason, accepted steps and the next call. Compare build time, execution, memory, writes, readback and register use where available. If simple solves suffer, try sharing just the accepted-step and stop logic. Use the comparison to choose an implementation while keeping public syntax open.
+
+**API decision.** When a trace fills, should the member stop, return a partial trace while measurement continues, or stream samples in pages? Check an event at a save point. Extend the comparison to stochastic Euler, persistent and normalized observers, and adaptive retries. Rejected steps must leave measurements and sampling untouched.
+
+### Stochastic capture and replay
+
+For traces chosen in advance, record both outputs from the same accepted steps. For a member chosen after filtering, test replay explicitly. The [current seed initialization](../clode/_opencl/executors.py) depends on ensemble size and row position. A seed alone cannot identify a path after rebatching.
+
+Compare a full ensemble with a selected row, reordered rows and uneven batches. Hold the model, starting state, step schedule, precision and device fixed. Check samples and measurements against the same realization. Decide whether streams should follow stable member IDs and what information a caller would need to save. [Seeded repeated solves](../test/core_numerics/test_stochastic.py) cover a narrower case.
 
 ### Selective threshold outputs
 
-A smaller experiment could establish the value of selection first. Compare both [threshold detectors](reference/observers.md#returned-fields) with their full output. Keep family-specific configuration. Try three groups independently.
+A database may need only counts and interval statistics. Compare both [threshold detectors](reference/observers.md#returned-fields) with full output. Try omitting each group separately.
 
-| Group | Candidate fields |
-| --- | --- |
-| Event geometry | Count, times and retained coordinates |
-| Oscillation measures | Period, amplitude and maxima summaries |
-| Trajectory summaries | State and auxiliary reductions and slope extrema |
+- Event counts, times and retained coordinates
+- Period, amplitude and maxima summaries
+- State and auxiliary reductions and slope extrema
 
-Verify the schema, build key and persistent layout. Preserve internal counters and history even when omitting a field. Vary retained slots. Check no events, one event and excess events, including after continuation. Compare names, order, shapes, event meaning, stop times and results. Measure device savings directly. Slicing a host table cannot establish them. Extend selection only if the savings justify the builds and test combinations.
+Preserve internal counters and history even when a column is omitted. Check field names, order, shapes, build keys and persistent layout with zero, one and excess events, including across calls. Measure device storage and transfer savings before extending selection to other families.
 
-## Finish an ensemble run across launches
+## Inspect a run and adjust the limits
 
-[Repeated calls today](reference/continuation.md) give each member another window. A proposed alternative would treat multiple launches as one experiment. Keep three decisions independent.
+The [spike-counting script](../examples/spike_counting.py) plots a square grid without checking how each solve ended. Follow the [guide](../docs/spike_counting.md#interpret-the-plots) on a rectangular grid. Save the transient status before measuring. Summarize stop reasons and show a selected cell's inputs, time reached, event count and reason for exclusion.
 
-| Decision | Proposed behavior | Failure to guard against |
-| --- | --- | --- |
-| When is a member finished? | Use an absolute deadline, a cumulative event count or the first of both. Bound work for quiet members. Freeze finished and failed members with their attained time, count and reason. | Advancing a finished member again or waiting indefinitely for an event |
-| When does control return? | Pause pending members after bounded time, work or a page of output. Resume from each attained endpoint. | Losing observer history, duplicating an event or shifting the sampling schedule |
-| How many members fit? | Submit subsets when allocations require it. Restore results by [member identity](reference/opencl.md#member-indexing-and-device-layout). | Assuming device work-group scheduling reduces the buffers needed for a submitted ensemble |
+An early stop at the requested event count can be a success. A member that reached the end of the window may still have too few events for an interval. Check a quiet cell, a complete interval and an exhausted step budget using event counts alongside [`get_status()` and `get_final_time()`](../clode/simulation/base.py). The [grid and stop tests](../test/test_simulation_contracts.py) cover the underlying diagnostics.
 
-Distinguish hard limits from resumable pauses. Decide how to handle fixed-step overshoot, simultaneous time and event completion, full storage and cancellation. Keep event goals independent of retained slots. Report partial results explicitly. A host loop with device-side active flags is one option to measure. Bound retries and detect lack of progress.
+Two decisions can follow the script change.
 
-Preserve accepted state, physical time, step proposal, random stream, observer history and sampling phase. A storage pause should have no scientific effect. Test that claim before exposing an interface.
-
-- Compare a single aligned fixed-step solve with unequal chunks. Include an early event, one at a join, a quiet member and a failure. Check counts, event times, states and stop reasons.
-- With `nout=3`, splitting eight steps after step four should preserve samples 0, 3 and 6. [Ordinary calls](../docs/continuation.md#trajectory-windows) restart the stride.
-- Check adaptive error against a reference because a shorter window can change the mesh. For seeded stochastic tests specify the step schedule and mapping from members to streams.
-- Repeat on a rectangular grid with an uneven last batch. Compare results, memory, readback, rebuilds and time to a valid measurement.
+- **Reporting.** Should a solve warn once about unexpected stops or leave reporting to an explicit summary? Compare interactive use with a batch job that collects affected rows. Leave scientific decisions about which measurements to use with the caller.
+- **Defaults and overrides.** Today `get_solver_parameters()` reports [step and storage limits](../clode/simulation/params.py). [Observer settings](reference/observers.md) control event goals and retention. Decide which settings should persist on a simulator, which a caller can override for one solve and how to inspect the values actually used.
 
 ## Make larger studies reproducible
 
-- Carry member identity from a named grid or paired sample through a map, diagnostics and replay. Extend ensemble generation to repeated settings, Latin hypercubes and low-discrepancy designs as workflows require.
-- Support transient, calibration and observation intervals, timed parameter changes and forced systems. Preserve physical time unless a reset is intended. A transient alone cannot establish independence from initial conditions.
+**First comparison.** Run a table of parameter combinations with repeated rows, once together and once in uneven batches. Keep a distinct ID for each sample. Filter and reorder the feature table, recover selected input rows by ID and reproduce their deterministic measurements. Check the same mapping for a [rectangular grid](reference/opencl.md#member-indexing-and-device-layout).
+
+Use that example to decide what clODE should return and what the [database application](principles.md#library-boundaries) should store. Include model and run settings, sampling design, initial conditions and measurement definitions. Compare paired samples, grids, repeated settings, Latin hypercubes and low-discrepancy designs as needs arise.
+
+Keep the experimental protocol explicit. Transient, calibration, observation and timed parameter changes have different effects on state and physical time. Check forcing phase across a parameter switch and across a pause in execution.
+
+## Finish an ensemble run across launches
+
+**Goal.** Run large ensembles for long times while keeping the workstation responsive and memory use bounded. Today [repeating a solve](reference/continuation.md) gives every member another window. The [executors](../clode/_opencl/executors.py) wait for the queue to finish. Start by measuring the longest wait, peak host and device memory, transfer time and total time on a representative run.
+
+| Problem | First change to compare | What to check |
+| --- | --- | --- |
+| A long launch ties up the device | Return control between bounded chunks of work. Report progress and allow cancellation there. | Measure time to regain control and throughput. Expose partial results. Resume only pending members. |
+| The ensemble exceeds device memory | Size batches from [actual allocations](../clode/_opencl/buffers.py). Reuse buffers. | Preserve [sample IDs](#make-larger-studies-reproducible), [random streams](#stochastic-capture-and-replay) and result order through a short final batch. |
+| A long trace fills storage | Drain pages of samples while the observation continues. | Preserve stride and event history across page boundaries. Detect a page that cannot make progress. |
+| Transfers leave the device idle | Compare serial copies with queued reads and writes using alternating buffers and explicit dependencies. | Verify [valid output ranges](reference/opencl.md#output-validity-and-readback) and buffer lifetimes. Measure actual overlap and its memory cost. |
+
+Define completion before implementing resume. Use a deadline, a cumulative event goal with a finite search bound, or both. Preserve finished and failed members. Distinguish resumable pauses from hard limits. Handle overshoot, simultaneous event and time completion, cancellation and lack of progress.
+
+Compare one aligned run with unequal chunks, including an event at a join, a quiet member and a failure. Preserve state, physical time, step proposal, random stream, observer history and sampling phase. With `nout=3`, eight steps split after step four should still save steps 0, 3 and 6. [Ordinary calls](../docs/continuation.md#trajectory-windows) restart the stride. Check adaptive accuracy against a reference because shortening a window can change the steps.
 
 ## Broaden the numerical range
 
-Compare method definitions, low-storage implementations and step-size control alongside the output work. The integration design must allow failed trials, retries and method-specific state. Use established tableaux to check coefficients. Hold the method fixed when testing a controller and compare work at matched achieved accuracy.
+Numerical work can proceed alongside the API work. Compare method definitions, low-storage implementations and step-size control. Check coefficients against established tableaux. Hold the method fixed when testing a controller and compare work and failures at [matched accuracy](reference/validation.md).
 
-Stiff problems are a core goal. Test Jacobians and small linear solves before evaluating a linearly implicit stepper. A fully implicit path also needs nonlinear convergence and failure rules. Measure accuracy, failures and device cost on mixed ensembles. New methods can proceed independently of sampling and plotting.
+Stiff problems are a core goal. Test Jacobians and small linear solves before evaluating a linearly implicit stepper. A fully implicit path also needs nonlinear convergence and failure rules. Measure accuracy, failures and device cost on mixed ensembles.
 
 ## Extend analysis and exchange where needed
 

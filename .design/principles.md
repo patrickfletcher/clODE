@@ -2,7 +2,9 @@
 
 **clODE combines high-performance ensemble simulation with on-device analysis of dynamical systems.** A researcher should be able to survey many initial conditions or parameter settings, measure the dynamics as each system evolves and trace a result back to the inputs and trajectory that explain it.
 
-Choose work by its value in research with collaborators. Can a colleague reproduce a parameter map, investigate an unexpected region and decide what to study next? A finite-time map can suggest where to look for a bifurcation. Establishing a solution branch or its stability requires separate evidence.
+Design the API around what researchers know before a run and what they want to inspect afterward. They may know which traces to save up front or choose a model later from a map or feature table. For stochastic runs, they may need the particular realization that produced a measurement. The [roadmap](roadmap.md#current-focus) describes the cases guiding development.
+
+A finite-time map can suggest where to look for a bifurcation. Establishing a solution branch or its stability requires separate evidence.
 
 ## How to judge a change
 
