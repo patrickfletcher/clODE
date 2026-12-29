@@ -1,3 +1,5 @@
+<div id="spike-counting-simulation-example"></div>
+
 # Count voltage peaks across a parameter grid
 
 Which combinations of calcium conductance ($g_{Ca}$) and calcium pump rate ($k_{PMCA}$) produce bursts with several voltage peaks? This example uses a model of pseudo-plateau bursting related to the Chay–Keizer beta-cell model. Its three variables are voltage $v$, potassium channel activation $n$ and calcium concentration $c$.
@@ -154,6 +156,8 @@ fig.supylabel("Voltage (mV)")
 ax[-1].set_xlabel("Time (s)")
 plt.show()
 ```
+
+<div id="output"></div>
 
 ## Interpret the plots
 

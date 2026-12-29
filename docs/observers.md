@@ -1,6 +1,10 @@
+<div id="observers"></div>
+
 # Observer rules
 
 Start with [feature extraction](feature_extraction.md) to choose and configure an observer. Use this page to interpret what was counted, when the event occurred and which measurements contributed to a summary.
+
+<div id="built-in-observer-modes"></div>
 
 ## Choosing a detector
 
@@ -116,6 +120,12 @@ up_values = out.get_event_data("up", type="x")  # state or auxiliary name
 Use `get_feature_names()` for exact names. `local_max` uses `"IMI"` for the interval and `type="value"` for the extremum channel. Neighborhood observers also report the anchor and range as `"{var}0"` and `"range {var}"`.
 
 Retained records are zero-padded across an ensemble. Count primary slots per trajectory with `min(event count, max_event_timestamps)`. Time zero is valid. A down or minimum occupies the slot of its preceding up or peak. A gap leaves that slot zero so later records stay aligned. A trailing secondary record with all fields zero can be indistinguishable from padding. Inspect the trajectory if this ambiguity matters.
+
+### Find events for a grid cell
+
+For a [parameter grid](continuation.md#match-diagnostics-to-a-parameter-grid) of shape `(ny, nx)`, read the count at `events[iy, ix]`. Both `get_timestamps()` and `get_event_data()` insert the event axis **between the two grid axes**. On a 2 × 3 grid with three retained slots, `up_times` has shape `(2, 3, 3)`. Use `up_times[iy, :, ix]` for that cell and keep only its valid slots. Taking `up_times[iy, ix, :]` would mix different members.
+
+Both methods remove axes of length one. With just one retained slot on the same grid, use `up_times[iy, ix]`. If storage is enabled and no member records an up event, `up_times` is empty.
 
 ## Custom observers
 

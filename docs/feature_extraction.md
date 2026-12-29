@@ -1,3 +1,5 @@
+<div id="feature-extraction"></div>
+
 # Measure features during a solve
 
 Use `FeatureSimulator` when you need a few measurements from each member. An **observer** updates them on the device as the solver advances. You can keep a count or time mean without saving a trajectory. Retaining event coordinates uses additional memory.
@@ -15,6 +17,8 @@ Use `FeatureSimulator` when you need a few measurements from each member. An **o
 Choose absolute levels when the value has physical meaning. Normalized detectors derive levels from a warmup pass for each member. See [the detection rules](observers.md#how-detection-works) for equality, slope gates and how the warmup range is measured.
 
 ## Configuring your chosen observer
+
+<div id="threshold-crossing-observers"></div>
 
 ### Threshold crossings
 
@@ -58,7 +62,9 @@ states = output.get_event_data("event", type="x")
 
 This comparison asks for a complete time window and at least one complete interval. It includes the initial transient. A crossing interval represents an oscillation period only if there is one such crossing per cycle. Check representative traces and [refine the step](numerical_accuracy.md).
 
-The example retains up to 16 crossings per member. Later crossings still contribute to the statistics. Inspect `output.get_feature_names()` for available fields and [the catalog](observers.md#reading-observer-output) for padding, secondary events and missing values.
+The example retains up to 16 crossings per member. Later crossings still contribute to the statistics. Inspect `output.get_feature_names()` for available fields. See how to [read retained records](observers.md#reading-observer-output) and [find events for a grid cell](observers.md#find-events-for-a-grid-cell).
+
+<div id="schmitt-trigger-observers"></div>
 
 ### Other detectors
 
@@ -76,6 +82,9 @@ integrator = clode.FeatureSimulator(
 integrator.set_ensemble(parameters={"mu": mu_values})
 ```
 
+<div id="local-maximum-observer"></div>
+<div id="neighborhood-return-observer"></div>
+
 For peaks or neighborhood exits, substitute one of the following pairs before constructing the simulator.
 
 ```python
@@ -90,6 +99,8 @@ config = clode.NeighborhoodReturnConfig(
     radius=0.15, max_event_timestamps=16,
 )
 ```
+
+<div id="summary-observer-optional-config"></div>
 
 ### Summary selection
 

@@ -1,3 +1,5 @@
+<div id="understanding-device-state-and-outputs"></div>
+
 # Trajectory Simulation
 
 `TrajectorySimulator` stores sampled trajectories for plotting, post-processing, and inspection.
@@ -25,6 +27,8 @@ An exact fit at the requested end reports `COMPLETED`. If the step budget and st
 For a run of up to `N` accepted steps, `1 + ceil(N / nout)` slots let the solver reach the end without an earlier capacity stop. A final step between storage points is not automatically sampled. Use `get_final_time()` and `get_final_state()` for the attained endpoint.
 
 After a capacity stop with default continuation, the next call starts at the last retained sample and requests a **new full window**. The next trace repeats that sample. If you need to retry the original interval from its initial conditions, plan ahead with `update_x0=False` and account for the [controller and random number state](continuation.md#what-continues-automatically).
+
+<div id="python"></div>
 
 ## Example - FitzHugh-Nagumo oscillator
 

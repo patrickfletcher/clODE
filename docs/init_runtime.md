@@ -1,6 +1,11 @@
+<div id="advanced-runtime-selection"></div>
+<div id="automatic-selection"></div>
+
 # Select an OpenCL device
 
 Each simulator uses one device. With no selection arguments, clODE prefers a GPU, then an accelerator, then other devices, with PoCL CPU implementations as fallbacks. Check [which devices clODE sees](querying_opencl.md) and the [known runtime issues](install.md#known-runtime-issues) before comparing results.
+
+<div id="inspecting-the-selected-runtime"></div>
 
 ## Select by platform and device index
 
