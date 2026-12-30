@@ -15,17 +15,19 @@ Current and earlier ideas in one place, grouped by [work stream](roadmap.md#work
 | Features and traces from the same steps, for diagnostics, figures and noisy runs | [Roadmap](roadmap.md#one-solver) | |
 | One driver with optional parts: warmup, samples, events, reductions | [Plan](plans/unified-solver.md#ways-to-organize-the-kernels) | |
 | A family of kernels, or one kernel specialized for each request | [Plan](plans/unified-solver.md#ways-to-organize-the-kernels) | |
+| One simulator that owns the context, buffers and all kernel families, built on first use, with replay or a shared loop for combined requests | [Plan](plans/unified-solver.md#one-object-that-owns-several-kernels) | |
 | Save only chosen variables | [Roadmap](roadmap.md#one-solver) | |
 | Save traces only for chosen members | [Roadmap](roadmap.md#one-solver) | |
 | Return only the features a study needs | [Plan](plans/unified-solver.md#selective-threshold-outputs) | |
 | Output at requested times | [Roadmap](roadmap.md#one-solver) | |
-| Dense output from the method's own interpolant. How accurate does it need to be? | Here | |
+| Dense output from the method's own interpolant. How accurate does it need to be? | [Plan](plans/numerics.md) | |
 | Choose which states and auxiliaries are kept at each event | Here | |
 | Change how many events are saved without a rebuild | Here | |
 | Fewer writes to global memory while saving traces and events | Here | |
 | Solver diagnostics grouped in one read-only object | Here | |
 | More work counters: right-hand side calls, rejected steps, Jacobians, linear solves | Here | |
 | Look inside observer state for debugging | Here | |
+| Immutable NumPy snapshots, then one result per solve that owns its arrays and keeps deferred buffers alive until fetched | [API design](api.md#open) | |
 
 ## Kernels and compilation
 
@@ -69,7 +71,7 @@ Current and earlier ideas in one place, grouped by [work stream](roadmap.md#work
 | --- | --- | --- |
 | Test methods on standard published problems | [Roadmap](roadmap.md#numerical-methods) | |
 | PI and PID step-size controllers. The `soderlind-controller` branch has an early attempt. | [Roadmap](roadmap.md#numerical-methods) | |
-| More explicit pairs. HE12 and Cash–Karp headers already exist. | [Plan](plans/numerics.md) | |
+| More explicit pairs. HE12 and Cash–Karp headers exist but aren't registered steppers. | [Plan](plans/numerics.md) | |
 | Low-storage implementations | [Plan](plans/numerics.md) | |
 | Butcher tableaux as the source of coefficients | [Plan](plans/numerics.md) | |
 | Stabilized explicit methods for moderately stiff models | [Plan](plans/numerics.md) | |
@@ -81,7 +83,8 @@ Current and earlier ideas in one place, grouped by [work stream](roadmap.md#work
 | Better methods for stochastic models than Euler–Maruyama | [Plan](plans/numerics.md) | |
 | Bounds on states, as in XPP | Here | |
 | Tolerances for each variable, and help with scaling a model | Here | |
-| Better event interpolation, using slopes or three points | Here | |
+| Better event interpolation, using slopes or three points. A cubic Hermite crossing helper is already in the utilities, unused and unmeasured. | [Reference](reference/observers.md#returned-fields) | |
+| Finite checks in the step loop, and controllers that keep a rejection history on a GPU | [Plan](plans/numerics.md#finite-checks-in-the-step-loop) | |
 | Extra-precision helpers and mixed precision where an error is shown | Here | |
 | Stochastic rounding | Here | |
 
@@ -90,6 +93,10 @@ Current and earlier ideas in one place, grouped by [work stream](roadmap.md#work
 | Idea | Where | Scope |
 | --- | --- | --- |
 | Return maps from directed crossings | [Roadmap](roadmap.md#measurements) | |
+| A second-order rule for time means, or the mean as an integrated state | [API design](api.md#open) | |
+| Report calibration status for normalized observers | [API design](api.md#open) | |
+| Poincaré sections on a hyperplane, not only a coordinate level (an existing kernel TODO) | Here | |
+| Online quantiles with the P² algorithm (an existing kernel TODO) | Here | |
 | Custom event detectors written in Python ([#45](https://github.com/patrickfletcher/clODE/issues/45)) | [Roadmap](roadmap.md#measurements) | |
 | Build detectors from reusable event and measurement parts | Here | |
 | Auxiliary variables as triggers or measurements | Here | |
@@ -131,7 +138,9 @@ Current and earlier ideas in one place, grouped by [work stream](roadmap.md#work
 | A named table of defaults and bounds | [API design](api.md#open) | |
 | IDs that follow members through filters and batches | [API design](api.md#open) | |
 | Settings that belong to one method or observer | [API design](api.md#open) | |
-| Clear rules for resizing and broadcasting an ensemble | Here | |
+| Clear rules for resizing and broadcasting an ensemble | [API design](api.md#open) | |
+| Check settings first and apply them together, so a rejected edit changes nothing | [API design](api.md#open) | |
+| One rule for the shape of a single-member result | [API design](api.md#open) | |
 | Typing cleanup and one place for defaults | Here | |
 | A Python home for steppers, like the one observers have | Here | |
 
@@ -153,12 +162,13 @@ Gridtool ideas belong in its own repository. [What it needs from clODE](plans/ap
 | Choose which formats and frameworks to exchange with | [Roadmap](roadmap.md#models-and-import) | |
 | Finish or improve the Lark-based XPP parser | [Plan](plans/models.md#which-formats-and-frameworks) | |
 | Read XPP run settings | Here | |
-| Use one Python model in clODE and SciPy | Here | |
+| Use one Python model in clODE and SciPy. `ivp(t, x)` and `solve_ivp` already work. What remains is making the host and device results [agree](plans/models.md#translation-traps). | [Plan](plans/models.md#translation-traps) | |
 | Fewer limits on Python models, such as `if` statements | Here | |
 | Timed changes: pulses, steps and forcing that keep the clock | Here | |
 | Changes triggered by an event | Here | |
 | One internal model representation for Python, OpenCL and XPP | [Roadmap](roadmap.md#models-and-import) | |
 | Simplify expressions, or improve their precision, before generating OpenCL | [Plan](plans/models.md#a-shared-model-representation) | |
+| Typed arithmetic and name checks shared by the Python and XPP translators | [Plan](plans/models.md#translation-traps) | |
 | Write a model back to Python or XPP | Here | |
 | Hand a state and parameter set to XPP or AUTO | Here | |
 | Other model formats | Here | |
@@ -185,3 +195,27 @@ Gridtool ideas belong in its own repository. [What it needs from clODE](plans/ap
 ## Inbox
 
 Add a rough idea or an unconfirmed bug here. Give it a home when its scope is clear.
+
+**Unconfirmed.** Each was read from the code or seen once. Reproduce it, then move it to [known issues](known-issues.md) or drop it.
+
+- A model that reads `w[0]` with `num_noise = 0` gets an uninitialized value, because the loops allocate a placeholder and skip filling it. Require a validation error for a mismatched translated model.
+- A neighborhood observer's `{var}0` reports the initial state when no anchor was found. This was seen on a monotone rising trace.
+- Absolute thresholds accept NaN and would never trigger. Seen in one run.
+- Normalized neighborhood coordinates with a near-constant variable, noise slopes with `local_max`, and the history across a `set_tspan` gap are untested.
+- `mod` is defined for device code in `python.py` but missing from [`builtins.py`](../clode/problem/builtins.py), so `evaluate_rhs` and `solve_ivp` would raise `NameError`.
+- Small runtime items:
+  - a local named `float` or a helper named `min` fails to compile, and duplicate auxiliary names fail at readback;
+  - a negative platform or device ID selects from the end;
+  - the helper that captures warnings keeps an existing handler;
+  - `copy` of a simulator shares its executor, and `pickle` and `deepcopy` raise `TypeError` on the context;
+  - `to_ndarray('aux')` raises `AttributeError` when there are no auxiliaries;
+  - there is no public stepper setter, so changing the method means building a new simulator;
+  - SciPy calls use the constructor's defaults unless parameters are passed.
+- Possibly dead code. Remove it and run the release and extended bundles:
+  - `observers/observer_template.clh` and `steppers/adaptive_rkck.clh`, which nothing includes or registers, and `adaptive_he12.clh`, included under `HEUN_EULER` but not registered;
+  - `minIMI` and `eps_dx`, packed into the observer parameters on every solve and never read;
+  - fifteen unused helpers in `clODE_utilities.cl` and `observers.cl`, commented-out blocks, and a garbled comment at `clODE_utilities.cl:153`;
+  - `OpenCLType.__neq__` in `python.py`, which is probably a typo for `__ne__`, the `< (3, 9)` branches, and unused imports.
+- The `paper` target in the [Makefile](../Makefile) writes `$(id -u):$(id -g)`, which Make reads as its own variables. Check with `make -n paper`.
+- [`spike_counting.py`](../examples/spike_counting.py) hardcodes a GPU, unlike the guide. Run it on a CPU-only host.
+- [`visualize_events_threshold2.py`](../examples/visualize_events_threshold2.py) computes its threshold lines from the live pass instead of the warmup and picks the wrong branch when `x_down_thresh` is 0.

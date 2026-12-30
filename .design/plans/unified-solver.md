@@ -20,6 +20,15 @@ An older design note described the optional parts well. A driver owns the solver
 
 [Kernels and compilation](kernels.md) covers how these would be built, cached and measured.
 
+## One object that owns several kernels
+
+Who owns the context, buffers and programs is a separate question from how the loop is shared. Today `Simulator`, `FeatureSimulator` and `TrajectorySimulator` each own all three, so features and a trace of the same window need two simulators, two compiles and [two copies of the inputs that can drift apart](../known-issues.md#two-simulators-can-share-one-problem). One solver object could own the state buffers (initial state, parameters, random state, controller state) and build the transient, features and trajectory programs in one context.
+
+- **Compile cost.** A feature program takes several times as long to build as a final-state program ([measured](kernels.md#what-we-have-measured)). Building every family up front would charge a plain solve for all of them, so build each one the first time it is used. Measure whether one combined source compiles faster than the sum.
+- **Features and a trace of the same window.** There are three routes. *Continue*: the second call starts where the first ended, so the outputs cover different windows. *Replay*: a second pass from the saved start matches the first only if the start holds everything a call [continues from](../reference/continuation.md#what-continues), plus the random state with its spare normal and prepared increment and the observer state. That per-member snapshot is also what [continuation](../reference/continuation.md), [pieces and batches](long-runs.md) need, so define it once. *One loop*: the shared loop with optional storage, the last row of the prototype table below.
+- **Control.** A call that names its outputs ([option B](../api.md#possible-calls)) lets a planner choose one loop when one is built and replay launches otherwise, without changing the call. Replay also needs the [observer reset rule](../api.md#open), or it can continue from stale history.
+- **Value.** Uncertain. The gain is mostly teaching, figures and diagnosing a noisy member. Weigh it against the added state that a solver object must keep consistent.
+
 ## What the loop must support
 
 Agree on these before moving a kernel, because other streams build on them.
@@ -49,9 +58,9 @@ The three kernels already make the same step call and use the same stop rules. I
 ## After the prototype
 
 1. Write down which design to use and why.
-1. Move transient, trajectory and features onto the loop one at a time, behind the existing calls.
-2. Extend to stochastic Euler, persistent and normalized observers, and adaptive retries.
-3. Settle what happens when a [trace fills while measuring](../api.md#open). Check an event at a save point.
+2. Move transient, trajectory and features onto the loop one at a time, behind the existing calls.
+3. Extend to stochastic Euler, persistent and normalized observers, and adaptive retries.
+4. Settle what happens when a [trace fills while measuring](../api.md#open). Check an event at a save point.
 
 ## Selective threshold outputs
 

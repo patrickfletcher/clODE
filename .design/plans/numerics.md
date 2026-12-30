@@ -22,7 +22,8 @@ Begin with one nonstiff problem, one moderately stiff and one very stiff. Record
 | Family | Why consider it | Needs |
 | --- | --- | --- |
 | PI and PID controllers | Smoother step changes and fewer rejected steps | Saved error history for each member |
-| Other explicit pairs | Better accuracy for the work. HE12 and Cash–Karp headers already exist. | Coefficients checked against published tableaux |
+| Other explicit pairs | Better accuracy for the work. HE12 and Cash–Karp headers already exist, but neither is a registered stepper. | Coefficients checked against published tableaux |
+| Dense output between steps | Interpolating accepted states would give output at requested times without extra steps. Hermite interpolation between endpoints reuses the stored slopes. | Never use a deterministic interpolant for a Brownian path, and check the order against an exact solution |
 | Low-storage explicit methods | Fewer registers for larger models | A footprint comparison |
 | Stabilized explicit methods, such as RKC | Larger stable steps without a Jacobian. [One GPU study](https://arxiv.org/abs/1309.2710) found them effective for moderately stiff chemistry. | An estimate of the fastest rate |
 | Linearly implicit (Rosenbrock) methods | Stiff models without a nonlinear iteration | A Jacobian and a small linear solve |
@@ -35,6 +36,27 @@ Begin with one nonstiff problem, one moderately stiff and one very stiff. Record
 Automatic differentiation is a large task with established packages, so the preferred route is to use one. clODE could accept a Jacobian function from the user or from such a package, check it against differences and compile it with the model. A [shared model representation](models.md#a-shared-model-representation) might make that easier.
 
 An analytic Jacobian matters more on a GPU. In [one comparison](https://arxiv.org/abs/1607.03884), finite differences slowed GPU integration far more than they slowed a CPU.
+
+## Controllers on a GPU
+
+The error norm today is the largest componentwise scaled error, so one stiff component can dominate. Keep it when comparing controllers, or the comparison confuses two changes. A PI or PID controller needs per-member error history, and a restart rule for a member that rejects a step or starts a new window. Both belong with the [shared loop](unified-solver.md#what-the-loop-must-support) and with [continuation](../reference/continuation.md).
+
+## Finite checks in the step loop
+
+A solver that stops at the first nonfinite state needs a check every step. It also needs the failed member's state, time, noise and event history to stay as they were. The cost depends strongly on the device. On a shared machine (0.10.0), 4,096 Hopf oscillators over 1,024 steps with a branching check of state and slope and a rollback took the following multiple of the stock time (median of 15 interleaved warmed calls, no downloads timed). Final states were identical.
+
+| Device | Precision | Euler | RK4 |
+| --- | --- | --- | --- |
+| NVIDIA RTX A4000 | single | 1.18 | 1.11 |
+| NVIDIA RTX A4000 | double | 1.01 | 1.00 |
+| Intel i9-11950H CPU | single | 4.48 | 6.83 |
+| Intel i9-11950H CPU | double | 2.74 | 4.24 |
+
+The Intel build log reported a vectorized loop for the stock kernel and none with the branch, and a masked rollback did not recover the speed. Treat these as a reason to compare an accumulated invalid flag and vector-friendly loop exits on larger models, not as a general speed claim. Checking only candidates, end slopes and errors does not check every stage, and no sampler can see a singularity between stages. See the [blow-up entry](../known-issues.md#a-blow-up-can-be-reported-as-completed).
+
+## Tolerances
+
+Error control divides by `abstol / reltol`. Validate tolerances in the solver's precision: finite, nonnegative and at least one positive, with a ratio the precision can represent. See the [known issue](../known-issues.md#adaptive-error-control-can-switch-off) and the [numerical safeguards](../reference/numerics.md).
 
 ## Order of work
 

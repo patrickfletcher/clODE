@@ -12,10 +12,25 @@ Keep what helps someone make a decision, change the software safely or interpret
 | Priorities, order or status of work | [Roadmap](roadmap.md) only. Plans and other pages link to it. |
 | How a stream will be built and checked | Its [plan](plans/). Add one when the detail no longer fits in a roadmap row. |
 | Public call, result shape or default | [API design](api.md#decisions). Move the row to **Settled** once agreed. |
-| Bug or limit that isn't being fixed now | [Known issues](known-issues.md). Small fixes can go straight to a patch and a check. |
+| Bug or limit that isn't being fixed now | [Known issues](known-issues.md), one entry for each, under its [area](known-issues.md#index). Small fixes can go straight to a patch and a check. |
 | Any idea | [Ideas](ideas.md). Merge duplicates. Keep every idea until the scope review, even when it is also on the roadmap. |
 | What another application needs | [Applications](plans/applications.md). Keep the application's own plans in its repository. |
 | Path or working practice | Update its readers, including [agent guidance](#agent-guidance). Check literal paths as well as links. |
+
+### Where a defect's facts live
+
+Split a defect by the document that would change if the fact changed, and link instead of repeating.
+
+| Fact | Home |
+| --- | --- |
+| Symptom, evidence, workaround and a one-line fix with its check | [Known issues](known-issues.md). Keep the numbers here. |
+| The rule a fix must keep, or a constraint that outlives the bug | The matching [technical reference](README.md#technical-references), without evidence numbers |
+| How to fix or build it, the options and what each costs | The stream's [plan](plans/) |
+| Status, priority and which jobs to do together | [Roadmap](roadmap.md) |
+| A question only the maintainers can settle | [API design](api.md#open), as the question and the options |
+| A report you couldn't reproduce | [Ideas inbox](ideas.md#inbox) |
+
+State a measurement with the version and device, not the date or the review that found it. Git records when. The home of an entry says how sure we are: known issues are reproduced, and the inbox is not.
 
 ## Keep the roadmap current
 

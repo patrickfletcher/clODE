@@ -75,6 +75,14 @@ Move a row to **Settled** once it is agreed. Changes to defaults, event meaning 
 | What are good default step limits? | `dtmax=0.5` and `max_steps=1,000,000`, whatever the model's time unit | Base `dtmax` on the time span. Warn when `max_steps` ends a run. | |
 | What if a setting is given twice? | `SolverParams` silently wins | Raise an error. Otherwise a call beats the simulator, which beats the library default. | |
 | What if a trace fills while measuring? | Can't happen yet | Keep measuring and mark the trace as cut short. Leave `trajectory()` as it is. | One solver |
+| How is a time mean computed? | Every observer weights an accepted step by its end value, [a first-order rule](known-issues.md#time-means-use-the-end-of-each-step). | A trapezoid, a trapezoid corrected by the slopes (plain for aux and noisy models), or the mean as an [extra integrated state](reference/numerics.md#time-means-need-a-quadrature-rule). Compare them on a transient. | Measurements, results |
+| Is an event goal a total or per call? | The goal compares with the running count, so [a goal passed during one call is never reached again](known-issues.md#an-event-goal-works-once). | Make it per call when a run is split in pieces, with an explicit total for one call. Stop on `>=`. | Long runs in pieces, new kernel design |
+| Does `transient()` reset an observer? | No, so a later `features()` [continues old samples](known-issues.md#transient-between-features-calls-leaves-stale-event-history). | Reset the observer after a transient, or take `initialize_observer` from the call. | One solver |
+| How do ensemble sizes and shapes combine? | The [rules are loose](known-issues.md#ensemble-rules-are-loose). | Write the [broadcasting rules](ideas.md#api-and-defaults) and validate before changing any state | Applications, batching |
+| Are results arrays shared or copied? | Getters can return internal arrays, and [two simulators can share one problem object](known-issues.md#two-simulators-can-share-one-problem). | Return read-only views or copies, and copy the problem on construction. Compare with one result object per solve. | New API release |
+| Does a measurement report its calibration? | A normalized observer computes levels from warmup but [exports no status](known-issues.md#normalized-calibration-status-is-invisible). | A per-member status and the time reached, beside the features | Measurements |
+| What shape does a single-member result have? | A single member's `get_var_*` returns a 0-D value, `get_status()` returns shape `(1,)`, and `get_timestamps()` squeezes singleton axes. | One rule, such as always keeping the member axis | New API release |
+| Do tolerances need a positive relative part? | `reltol = 0` switches [error control off](known-issues.md#adaptive-error-control-can-switch-off). | Check them in the solver's precision and reject unusable pairs. Or add an absolute-only branch. | |
 
 ### Settled
 

@@ -2,7 +2,7 @@
 
 **Goal.** Stay in control of a long run. See how far it has got, stop it when you have seen enough and keep the work already done. Status is on the [roadmap](../roadmap.md#long-and-large-runs).
 
-Today each call is one launch. The device is busy and Python waits until every member finishes. You choose a time span and hope it is long enough and not too long.
+Today each call runs one integration launch, plus an initialization launch when an observer needs one. The device is busy and Python waits until every member finishes. You choose a time span and hope it is long enough and not too long.
 
 ## What already works
 
@@ -17,9 +17,13 @@ for piece in range(pieces):
     # Report progress, fetch results so far or stop here.
 ```
 
-On a 128 × 128 plane of the burst model, 50 pieces gave the same feature table as one call with fixed steps, in the same total time. The longest wait fell from 0.5 s to 0.01 s. With adaptive steps a few percent of members changed a count, about as many as a slight change in tolerance.
+With the burst model on one GPU (0.10.0), a 128 × 128 plane gave the same feature table in 50 pieces as in one call with fixed steps, in the same total time. The longest wait fell from 0.5 s to 0.01 s. With adaptive steps a few percent of members changed a count, about as many as a slight change in tolerance.
 
-**It breaks with an event goal.** Members that reached the goal start again on the next piece. The kernels need a way to leave finished members alone.
+**It breaks with an event goal.** Members that reached the goal start again on the next piece, and the [goal is ignored on a continued call](../known-issues.md#an-event-goal-works-once). The kernels need a way to leave finished members alone.
+
+## Decimal windows
+
+Fixed steps need windows that are whole multiples of `dt`. Each window's length is the difference of two rounded endpoints, so a nominal 0.1 window can take one step or two, and ten such calls [overshoot the end](../known-issues.md#splitting-a-fixed-step-run-at-decimal-times-overshoots). A helper should hold a global target time and step count, and split the span by step count, rather than repeat ordinary calls. Test it on the case in that entry.
 
 ## What to build
 
@@ -29,9 +33,9 @@ On a 128 × 128 plane of the burst model, 50 pieces gave the same feature table 
 | 2. A stop time and a finished flag for each member | The same for runs with an event goal | The [shared loop](unified-solver.md#what-the-loop-must-support) |
 | 3. Batches | More members than fit in memory | The [seeding fix](random-numbers.md#1-fix-seeding) |
 | 4. Trace pages | Long traces without one huge buffer | A sample count that continues across calls |
-| 5. Overlapping copies | Less idle time when saving traces | Trace pages and measurements. Copying took 0.02 s of a 0.55 s feature run. |
+| 5. Overlapping copies | Less idle time when saving traces | Trace pages and measurements. The [copy was a small part](../known-issues.md#results-pass-through-python-lists) of a feature run. |
 
-Batches and pieces should combine. Keep the loop in Python, where progress and cancel are easy to follow.
+Batches and pieces should combine. Keep the loop in Python, where progress and cancel are easy to follow. Splitting by global member ID, scattering results back by ID and keeping each member's noise identity let batches match one solve. Pieces need a finished mask for each member and saved step, controller, noise, history and stride state. Compare split runs with continuous ones, not only latency. Pieces measured in steps give variable physical progress but avoid forcing extra adaptive endpoints. Settle what a partial result means before streaming goes into the shared loop.
 
 ## Define finished
 

@@ -52,3 +52,13 @@ This is a later investigation. The seeding fix stands on its own.
 The MATLAB version also made grids, random clouds around a point and every plane through a base point. Those suit [Gridtool](applications.md#gridtool) and are easy to write with NumPy.
 
 Add a helper to clODE if several studies repeat the same step, such as mapping names, ranges and log scales to parameter columns.
+
+## 4. Keep noise through other changes
+
+Replay also has to survive things that look unrelated to the generator. The same seed and member should give the same path when these change:
+
+- **A settings edit between windows.** It [changes the noise path](../known-issues.md#editing-settings-between-noisy-windows-changes-the-noise-path) in `Simulator` and `FeatureSimulator` but not in `TrajectorySimulator`. All three should match an uninterrupted run, even after an edit that changes nothing.
+- **An observer calibration.** [Warmup replays the state but not the first slope or the auxiliary history](../known-issues.md#stochastic-warmup-replays-state-but-not-history), so a noisy model's measurement depends on the calibration length.
+- **A batch.** The member ID is the global C-order index, not the position in a batch. The seed and offset reproduce the path.
+
+Test each against a run with no interruption. Keep a direct test of the [polar draw](../known-issues.md#polar-noise-can-draw-nan), which must reject a zero draw.

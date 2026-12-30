@@ -8,8 +8,8 @@ Add a need only when clODE has to change to meet it.
 
 | Need | Used by | Today |
 | --- | --- | --- |
-| Solve again quickly after changing inputs | Gridtool, databases | A 128 × 128 plane of the [burst model](../../docs/spike_counting.md) takes about 0.5 s with one reused simulator. A new simulator [recompiles](../known-issues.md#limits-to-plan-around). |
-| Say where a run starts: fresh or from the last state | All | A reused simulator [continues silently](../known-issues.md#limits-to-plan-around). [Open decision](../api.md#open). |
+| Solve again quickly after changing inputs | Gridtool, databases | A 128 × 128 plane of the [burst model](../../docs/spike_counting.md) took about 0.5 s with one reused simulator (0.10.0, one GPU). A new simulator [recompiles](../known-issues.md#every-new-simulator-recompiles). |
+| Say where a run starts: fresh or from the last state | All | A reused simulator [continues silently](../known-issues.md#new-parameters-keep-the-last-state-and-reset-every-clock). [Open decision](../api.md#open). |
 | Know what happened to each member | All | `get_status()` exists, but nothing prompts you to look. [Open decision](../api.md#open). |
 | Match a result to its inputs | All | By position. [IDs](../api.md#open) are an open decision. |
 | Look closer at one member | All | Set up a second simulator with the same settings and rerun. [One solver](unified-solver.md) would remove the duplicate setup. |

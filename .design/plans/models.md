@@ -42,3 +42,17 @@ Each input format could produce the same internal description of the model: stat
 - How do we show that a rewritten expression is still accurate? Changing its form can change floating-point results.
 
 **Done when** we can recommend which formats to support first, and whether a shared representation is worth building.
+
+## Translation traps
+
+Both translators can produce a model that computes something other than what its author wrote, with no warning. The [known issue](../known-issues.md#translated-models-can-compute-something-else) lists the cases. Host evaluation through `ivp(t, x)` or SciPy's `solve_ivp` adds a third path, the [Python versions of the OpenCL functions](../known-issues.md#python-functions-differ-from-the-device), which differ from the device in several builtins. The same expression can therefore give three answers.
+
+| Design question | What to weigh |
+| --- | --- |
+| Where does arithmetic typing live? | One typed-arithmetic step, shared by both translators, would stop each path inventing its own rules. A shared model representation would hold it. Fixing each translator separately is smaller but leaves two sets of rules. |
+| Which names are legal? | A model name can clash with a stepper macro, an OpenCL builtin or a generated variable. Validate names against all three before the build. A prefix on every generated name avoids the check, but changes the visible source. |
+| How is the host path kept honest? | Compare a one-step device result with `ivp(t, x)` for every expression in the tests, and compare each builtin at adjacent floats. Follow C semantics on the host, or generate the host function from the same source. |
+| May expressions be rewritten? | Compare differential tests and any Jacobian needs before symbolic simplification. Reassociation changes rounding, so it can move an event decision. |
+| How are literals typed? | A decimal literal is `double` in C unless suffixed. The XPP path adds `f` even in double precision. Decide whether literals follow the solver's precision or stay exact. |
+
+The Lark prototype would need these rules too, since it parses names, exponents and literals before any typing exists. Test it with the same expressions.
