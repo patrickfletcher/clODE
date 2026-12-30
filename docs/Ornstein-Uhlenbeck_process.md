@@ -6,7 +6,7 @@ $$
 dX_t = (\mu-X_t)\,dt + \sigma\,dW_t
 $$
 
-For a step of width $h$, the Wiener increment has mean zero and variance $h$. clODE supplies `wiener[0]` as a standard normal draw divided by $\sqrt{h}$. Multiplying the derivative by $h$ gives the desired random increment. Include the noise coefficient once in the model.
+For a step of width $h$, the Wiener increment has mean zero and variance $h$. clODE supplies `wiener[0]` as a standard normal draw divided by $\sqrt{h}$. Multiplying the derivative by $h$ gives the desired random increment. Include the noise coefficient once in the model. Only `Stepper.stochastic_euler` draws noise. With any other stepper `num_noise` has no effect on the result, because the noise terms are zero and the solve is deterministic.
 
 The continuous process has stationary mean $\mu$ and variance $\sigma^2/2$. Compare those values with the ensemble after a long integration.
 

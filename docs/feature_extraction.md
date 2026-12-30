@@ -104,7 +104,7 @@ config = clode.NeighborhoodReturnConfig(
 
 ### Summary selection
 
-When you need only selected reductions, specify them at construction. The default summary includes minima, maxima and means of all states.
+When you need only selected reductions, specify them at construction. The default summary includes the maximum, minimum and time mean of every state and auxiliary variable, and the maximum and minimum slope of every state.
 
 ```python
 selection = clode.SummaryObserverSelection(
@@ -125,6 +125,6 @@ A tiny fluctuation can span a normalized threshold. Set `min_amp` in the units o
 
 ## What carries over between calls?
 
-A second `features()` call normally continues the state, time and observer measurements. To discard a transient, use `transient()` **before** the first measurement. Use `features(initialize_observer=True)` for a fresh observation from the current state. Check [early stops and repeated windows](continuation.md#feature-windows-and-observer-state) before combining results.
+A second `features()` call normally continues the state, time and observer measurements. To discard a transient, use `transient()` **before** the first measurement. A `transient()` between two `features()` calls does not reset the observer, so the next call continues the old samples across the skipped time and event times can come out too early. Pass `features(initialize_observer=True)` after it, or whenever you want a fresh observation from the current state. Check [early stops and repeated windows](continuation.md#feature-windows-and-observer-state) before combining results.
 
 If you defer a read with `features(fetch_results=False)`, `get_observer_results()` remains available after `initialize_observer()`. Fetch the previous result before the next `features()` replaces it.

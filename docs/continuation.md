@@ -49,6 +49,8 @@ simulator.features()
 
 With the default `update_x0=True`, each call continues the previous one.
 
+With fixed steps, use window lengths that are whole multiples of `dt` that binary arithmetic represents exactly, such as `dt=0.125`. Each window length is the difference of two rounded endpoints, so a nominal 0.1 window with `dt=0.1` can take two steps instead of one. Ten such RK4 calls from `[0, 0.1]` ended at about 1.4 in single precision and 1.3 in double precision. Adaptive steppers clip the last step to the window and end at the right time, but a window that rounds to zero length reports `NO_PROGRESS`, so check `get_status()` for each window.
+
 <div id="reset-or-branch-to-a-new-shared-start-time"></div>
 
 ### Set a shared start time
@@ -84,7 +86,9 @@ Every call restarts the `nout` counter. With `nout=3`, eight fixed steps save st
 
 Each `features()` call normally extends the observation. Use `initialize_observer=True` to begin a new observation on the current state. Normalized detectors then repeat their calibration pass (warmup).
 
-An event stop applies to the call in which it occurs. A later call can advance that member again. Check [counts and measurement validity](observers.md#missing-measurements) before extending the window.
+An event stop applies to the call in which it occurs. A later call can advance that member again, and the event goal isn't applied again to a member whose count has already reached it. Set `max_event_count=0` when you split a run into calls. Check [counts and measurement validity](observers.md#missing-measurements) before extending the window.
+
+For a stochastic model, `Simulator` and `FeatureSimulator` discard the prepared noise draw and the adaptive step proposal when you change solver settings between windows. This includes `set_solver_parameters()` with no arguments, a change of `nout` and a change of only `max_steps`. A seeded second window then differs from an uninterrupted run. Set every solver setting before the first window, then call `seed_rng()`. `TrajectorySimulator` keeps both through storage-only changes.
 
 ## Solver diagnostics after a run
 

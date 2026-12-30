@@ -59,6 +59,8 @@ the IVP's declared parameter order.
 
 Use `+`, `-`, `*`, `/` and `**` in expressions. Use `fmod(x, y)` for a floating-point remainder. The converter emits OpenCL `%` for Python `%`, which requires integer operands.
 
+Division follows C rules, not Python's. `1 / 2` is integer division and gives 0 on the device, and a local declared `a: float = 3` becomes an integer `int a = 3`, so `a / 2` is 1. Write decimal operands and initializers (`1.0 / 2.0`, `a: float = 3.0`) and read the generated source before trusting a new model.
+
 ```py run source
 from clode import OpenCLConverter, fmod
 
@@ -114,6 +116,8 @@ Additionally, the following functions are supported:
 |                           |              |                      | erfc          |
 
 Use `int()` and `float()` to convert numeric types.
+
+Evaluating the model from Python, with `ivp(t, x)`, `evaluate_rhs` or SciPy's `solve_ivp`, runs Python versions of these functions. Some differ from the device: `remainder(7, 4)` gives 3 on the host and −1 on the device, `round(2.5)` gives 2 and 3, `ilogb(0.75)` gives 0 and −1, `nextafter(1, 2)` stays 1.0 on the host, and `rootn(-8, 3)` raises on the host and gives −2 on the device. Compare one step from both before relying on host values.
 
 ```py run source
 from clode import OpenCLConverter, exp

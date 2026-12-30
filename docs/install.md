@@ -41,7 +41,7 @@ The clODE wheel contains the OpenCL kernel sources. PyOpenCL compiles them for t
 ### Known runtime issues
 
 - **PoCL 7.2 on Linux x86-64.** With `pocl-binary-distribution==7.2`, earlier adaptive kernels sometimes reported `COMPLETED` too early, undercounted events or returned incorrect means. The revised stepper passed the previously failing checks on the same CPU. A separate integer-only OpenCL test still produced incorrect loop counts for independent work items. clODE retains its advisory warning for this CPU runtime. Prefer PoCL 5.0 or another validated runtime. See [Checking a PoCL 7.2 CPU](#checking-a-pocl-72-cpu).
-- **Intel CPU on Windows.** On driver `2022.13.3.0.16_160000`, some larger normalized Schmitt ensembles terminated the Python process during observer initialization or feature extraction. This also happened with event retention disabled. The cause remains open. Small runs can succeed on the same device. Use another validated device for these ensembles.
+- **Intel CPU on Windows.** On driver `2022.13.3.0.16_160000`, some larger normalized Schmitt ensembles terminated the Python process during observer initialization or feature extraction. An absolute threshold-crossing ensemble of a few hundred members did the same. This also happened with event retention disabled, and retaining thousands of events in double precision overflowed the stack. The cause remains open. Small runs can succeed on the same device. Use another validated device for these ensembles.
 
 You can [select a device explicitly](init_runtime.md). clODE leaves work-group sizing to the OpenCL runtime and uses the same compiler options across drivers.
 

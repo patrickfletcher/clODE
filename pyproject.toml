@@ -1,6 +1,6 @@
 [project]
 name = "clode"
-description="A Python package for solving ordinary differential equations on the GPU using OpenCL"
+description="A Python package for solving ensembles of ordinary differential equations on OpenCL CPUs and GPUs"
 dynamic = ["version"]
 authors = [
     {name="Patrick Fletcher", email="patrick.allen.fletcher@gmail.com"},

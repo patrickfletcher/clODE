@@ -4,7 +4,7 @@
 
 `TrajectorySimulator` stores sampled trajectories for plotting, post-processing, and inspection.
 
-A single member returns one `TrajectoryOutput`. An ensemble returns a list in [member order](continuation.md#match-diagnostics-to-a-parameter-grid). Each trace contains times (`t`), states (`x`), derivatives (`dx`) and any auxiliary values (`aux`) for that call.
+A single member returns one `TrajectoryOutput`. An ensemble returns a list in [member order](continuation.md#match-diagnostics-to-a-parameter-grid). Each trace contains times (`t`), states (`x`), derivatives (`dx`) and, if the model declares auxiliary variables, their values (`aux`) for that call.
 
 ## Choosing storage and checking for an early stop
 

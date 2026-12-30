@@ -67,6 +67,8 @@ With the default script parameters:
 
 This is the clearest current empirical justification for the Neumaier-style integral path used in `summary`.
 
+Compensation removes rounding error in the sum. It does not change the quadrature rule: each accepted step is weighted by the value at its end, so the mean also has a first-order discretization error that shrinks only with the step size. Check a mean against a known integral or a finer step before comparing it across settings.
+
 ## Feature Windows and Elapsed-Time Origin
 
 Compensating the numerator is only part of the mean problem. The denominator still needs a trustworthy elapsed time.
@@ -145,6 +147,8 @@ $$
 $$
 
 The controller uses the largest ratio of error to this bound. For a positive ratio $r$, its unconstrained step multiplier is $0.8\,r^{-1/(p+1)}$, with $p=2$ for BS23 and $p=4$ for Dormand–Prince. Growth is capped at five, including when the estimate is zero. A successful retry does not increase the next proposal. [Step limits](continuation.md#adaptive-step-limits) still apply. Other implementations of the same pair can use different error scales and step controllers.
+
+Use a finite positive `reltol` whose ratio with `abstol` is representable in the solver's precision. The controller divides each error by `abstol / reltol`. With `reltol=0`, or a ratio that overflows, that scale is infinite, every error becomes zero and the first step is accepted whatever its error, with status `COMPLETED`.
 
 `COMPLETED` reports that the solver integrated the requested duration. The local error estimate can still underestimate the error in a step. Repeat representative solves with smaller `dt` and `dtmax`, and compare the states and event times you use.
 

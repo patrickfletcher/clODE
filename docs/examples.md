@@ -19,7 +19,7 @@ Start with the [first ensemble](getting_started.md) if you have only the install
 
 Compare the marked events with the [observer rules](observers.md).
 
-- Follow a [single threshold](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_threshold_crossing.py) or [two switching levels](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_schmitt_trigger.py). Check up and down times on a [voltage trace](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_threshold2.py).
+- Follow a [single threshold](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_threshold_crossing.py) or [two switching levels](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_schmitt_trigger.py). These two scripts and the [neighborhood diagram](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_neighborhood_return.py) draw the rule with NumPy and do not call clODE, so they cannot show what the detectors report. Check up and down times on a [voltage trace](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_threshold2.py).
 - Locate [peaks and troughs](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_localmax.py) and check the slope at each one.
 - Inspect the [neighborhood boundary](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_neighborhood_return.py), then find the [exits in state space](https://github.com/patrickfletcher/clODE/blob/main/examples/visualize_events_nhood2.py).
 

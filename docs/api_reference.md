@@ -69,3 +69,7 @@ See [feature extraction](feature_extraction.md) for choosing and configuring a d
 ::: clode.convert_str_to_opencl
 
 ::: clode.convert_xpp_file
+
+::: clode.read_ode_parameters
+
+::: clode.format_opencl_rhs

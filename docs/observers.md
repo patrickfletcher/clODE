@@ -25,10 +25,10 @@ Pass `observer_configuration=` when creating a simulator or call `set_observer_c
 
 - **Threshold** uses `threshold` and `direction`. Select rising, falling or either.
 - **Schmitt** uses `x_up_threshold >= x_down_threshold`. A positive gap reduces chatter. Equal levels still give separate up and down streams.
-- **Local maximum** uses one `event_var` for detection, stored extrema and the range gate.
+- **Local maximum** uses one `event_var` for detection, stored extrema and the range gate. Set it with `LocalMaximumConfig`. With the legacy keywords or `set_observer_parameters(event_var=...)`, detection can follow a different variable from the one reported.
 - **Neighborhood return** uses a falling crossing of `anchor_threshold` on `event_var` to select the center of the ball. The threshold is a fraction of that variable's warmup range.
 
-`max_event_count` can stop integration at the accepted endpoint that confirms an event. The solver time may therefore be later than the interpolated event. A step that also reaches the window end reports `COMPLETED`. Check the count alongside [status](continuation.md#solver-diagnostics-after-a-run).
+`max_event_count` can stop integration at the accepted endpoint that confirms an event. The solver time may therefore be later than the interpolated event. A step that also reaches the window end reports `COMPLETED`. Check the count alongside [status](continuation.md#solver-diagnostics-after-a-run). The default is 100, so a run with more events stops early with `TERMINAL_EVENT_REACHED`. Use `max_event_count=0` for no limit. The goal is tested for equality with the running count, so a member that reached it in an earlier call isn't stopped by it again. Set `0` when you continue a run in several calls.
 
 `max_event_timestamps` limits retained records. Set it to zero to keep aggregates alone. Changing it may rebuild the OpenCL program. Existing code can still use `ObserverParams` and `set_observer_parameters(...)`.
 
@@ -50,6 +50,8 @@ Pass `observer_configuration=` when creating a simulator or call `set_observer_c
 | Neighborhood | Anchor at the first sample below the level after coming from above, allowing one equality in between. Then detect each inside-to-outside exit, including arrival on the radius. | Intersection of the straight step segment with the normalized ball |
 
 Slope gates are optional per direction on `normalized_schmitt_trigger`. Give a fraction in `[0, 1]` of the respective warmup slope extreme. `None` or `0.0` disables a gate. The absolute Schmitt detector accepts only value boundaries.
+
+The absolute Schmitt detector also applies `min_amp` to its transitions, not only to what it records. While the range seen so far is below `min_amp`, a down crossing is ignored, and the detector then stays up and can miss the next up crossing as well. Keep `min_amp` below the range reached by the first crossing, or count with a threshold observer.
 
 A strict slope reversal can be found on the first step. A flat start, a same-sign touch such as `+, 0, +`, and several consecutive zero slopes do not establish a turn under this rule. A final zero without a following sample is unconfirmed. See [numerical accuracy](numerical_accuracy.md#locating-peaks-and-troughs) for the interpolation method and step-size checks.
 
@@ -104,6 +106,8 @@ Check solver status separately. The API does not report how many intervals contr
 ## Observer readout inventory
 
 All event observers retain time, state and auxiliary coordinates for the requested number of records. They also summarize trajectory values (minimum, maximum and time mean) and state derivatives (minimum and maximum). `summary` supports selecting trajectory statistics without tracking events.
+
+The time mean weights each accepted step by the value at its end, a first-order rule. A mean from a coarse step or a loose adaptive tolerance can be far from the integral of the trajectory even when the final state is accurate. Reduce `dtmax` or the fixed step until the mean stops changing, and compare with an integral you know. Minima and maxima come from accepted endpoints and omit the initial point, so include the initial state yourself and refine the step to check a peak.
 
 - Threshold and neighborhood observers report period, peak count and amplitude.
 - Schmitt adds up duration, down duration, duty and active dip.

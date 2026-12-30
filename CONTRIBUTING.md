@@ -91,7 +91,7 @@ Use a clean checkout on `release/X.Y.Z`. Set `clode.__version__` to the candidat
 2. For a TestPyPI rehearsal, enter the exact candidate version. The `testpypi` job uses the repository's `PYPI_TEST_TOKEN` when configured. For Trusted Publishing, register this workflow and its `testpypi` environment on TestPyPI and leave that secret unset. In a fresh environment, install the dependencies from PyPI and install only the candidate from TestPyPI with `--no-deps`. Compare the file hashes to the workflow and run `python -I tools/check_readme.py` on an OpenCL device.
 3. Set the final version, update the installation text, and get the release PR reviewed. Verify CI and the Pages deployment on merged main. Check the [production Trusted Publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) for this repository, workflow `python_package_release.yml` and environment `pypi` before tagging.
 
-**A new final version tag such as `vX.Y.Z` initiates production publication.** Only push it after approval, on the tested main commit. The workflow checks main ancestry and version agreement, reruns the installed-wheel tests, and uploads the checked artifacts. Verify a fresh PyPI installation and the matching GitHub release afterward.
+**A new final version tag such as `vX.Y.Z` initiates production publication.** Only push it after approval, on the tested main commit. The workflow checks main ancestry and version agreement, reruns the installed-wheel tests, and uploads the checked artifacts. It does not create the GitHub release, so create it from the changelog notes. Then verify a fresh PyPI installation.
 
 ## Scope notes
 
