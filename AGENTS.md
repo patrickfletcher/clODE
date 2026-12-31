@@ -8,6 +8,6 @@ For a local fix, start with the affected code and tests. For anything larger, th
 - Record a bug you can reproduce but won't fix now in [known issues](.design/known-issues.md). Leave [open decisions](.design/decisions.md#open) to the user and [parked ones](.design/decisions.md#parked) alone.
 - Applications such as Gridtool live in their own repositories. Plan only [what they need from clODE](.design/plans/applications.md) here.
 - An idea leaves [ideas](.design/ideas.md) only when it moves to another page or the user cuts it.
-- When behavior, ownership or priorities change, [update the relevant guidance](.design/MAINTENANCE.md#what-to-update) in the same change.
+- When behavior, ownership or priorities change, [update the relevant guidance](.design/MAINTENANCE.md#what-to-update) in the same change. After editing Markdown, run `python tools/check_design.py`.
 
 Use the project skills for [design audits](.github/skills/design-doc-audit/SKILL.md), [idea triage](.github/skills/design-ideas-inbox/SKILL.md) and [aligning public documentation](.github/skills/public-surface-sync/SKILL.md).

@@ -337,7 +337,7 @@ PoCL 7.2 miscounts loops in a separate integer-only test. The [installation guid
 
 ### Gaps in the tests
 
-Every issue above also needs a test. These gaps have no issue of their own.
+Every issue above also needs a [test](MAINTENANCE.md#known-issues-and-their-tests). These gaps have no issue of their own.
 
 - No test pins the order of Euler, Heun or Bogacki–Shampine.
 - None runs transient, trajectory, the event observers or XPP in double precision.

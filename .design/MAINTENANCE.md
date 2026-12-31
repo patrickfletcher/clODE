@@ -22,6 +22,29 @@ Move an entry instead of copying it. If it fits on two pages, choose the one tha
 - State a measurement with the version and device, not the date or the review that found it.
 - Add a page only for a distinct recurring question, and link it from the [page list](README.md#pages).
 
+`python tools/check_design.py` checks the first rule, every Markdown link and the match between known issues and tests. CI runs it too.
+
+## Known issues and their tests
+
+A bug that a test can show should have one before it is fixed. Mark the test as an expected failure and cite the issue:
+
+```python
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="known-issues.md#local_max-follows-the-wrong-variable-with-legacy-settings",
+)
+def test_local_max_counts_its_own_variable(): ...
+```
+
+Then replace the evidence in the known issue with `- **Test.** test_name`. Keep the workaround. From there each step leads to the next:
+
+1. You fix the bug. The test now passes, and `strict=True` turns that into a failure.
+2. You remove the marker. The test stays as a regression test, and the checker reports that the issue has no failing test.
+3. You delete the issue. The checker lists every link that still points to it.
+
+`raises=AssertionError` keeps a broken setup from counting as the bug. Put the test in a [bundle](../test/README.md) that CI runs. Leave out limits with no fix planned, crashes, and bugs that appear on only some devices, because a strict test would fail wherever the bug is absent.
+
 ## Keep the roadmap current
 
 - **Starting.** Check [what touches what](roadmap.md#what-touches-what) for overlap with work in progress. Link the issue or PR from the row.

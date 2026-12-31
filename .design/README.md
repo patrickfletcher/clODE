@@ -8,7 +8,7 @@ clODE combines ensemble simulation with on-device analysis of dynamical systems.
 
 | Task | Read | You're done when |
 | --- | --- | --- |
-| **Fix a bug** | Its [known issue](known-issues.md#index), then the design home listed for its area | A test that failed now passes and the entry is gone |
+| **Fix a bug** | Its [known issue](known-issues.md#index), then the design home listed for its area | A [test](MAINTENANCE.md#known-issues-and-their-tests) that failed now passes and the entry is gone |
 | **Do a job from the roadmap** | Its row in the [stream](roadmap.md#work-streams), what that row links to and [what touches what](roadmap.md#what-touches-what) | The row is gone and the jobs that waited for it are updated |
 | **Make a decision** | Its entry in [decisions](decisions.md#open). For a public call, try it on [real uses](plans/api.md#try-every-design-on-real-uses). | It is in [settled](decisions.md#settled) and the work it blocked is Ready |
 | **Explore a question** | Its [plan](plans/) | The plan recommends something. Write the question before you start. |
