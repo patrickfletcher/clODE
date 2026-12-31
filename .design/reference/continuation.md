@@ -1,6 +1,6 @@
 # Time across solves
 
-With default continuation, every member gets another window, including members that stopped early. The [user guide](../../docs/continuation.md) shows how to continue and reset a solve. [Finishing a single run across launches](../plans/long-runs.md) is a proposal.
+With default continuation, every member gets another window, including members that stopped early. The [user guide](../../docs/continuation.md) shows how to continue and reset a solve.
 
 ## What continues
 
@@ -23,9 +23,9 @@ Adaptive methods keep the next proposed `dt` separately from the last accepted w
 
 In [TrajectorySimulator](../../clode/simulation/trajectory.py), changing only `nout` or `max_store` invalidates the stored trace but preserves solver state, including the proposal and attained time. A stride change reuses the trajectory buffers. A capacity change discards them. Check [invalidation](../architecture.md#state-and-invalidation) at both layers.
 
-Stochastic continuation also needs the random stream, spare normal and any prepared Wiener value. `TrajectorySimulator` preserves them through storage-only edits. `Simulator` and `FeatureSimulator` [clear the prepared increments and the proposal](../known-issues.md#editing-settings-between-noisy-windows-changes-the-noise-path) on a settings edit, after the generator has already advanced.
+Stochastic continuation also needs the random stream, spare normal and any prepared Wiener value. An edit that doesn't change them, such as a new `nout`, must keep them and the step proposal. The generator has already advanced, so a cleared value can't be drawn again.
 
-Fixed-step windows should be whole multiples of `dt` in binary. A decimal window length can take an extra step in each piece, as the [long-run plan](../plans/long-runs.md#decimal-windows) shows.
+Fixed-step windows should be whole multiples of `dt` in binary. A decimal window length can take an extra step in each piece.
 
 ## How to interpret an endpoint
 

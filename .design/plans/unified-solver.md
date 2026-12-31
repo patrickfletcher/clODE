@@ -1,6 +1,6 @@
 # One solver
 
-**Goal.** Get final state, features, traces or both from the same steps, without slowing down the simplest solve. Status is on the [roadmap](../roadmap.md#one-solver). The public call is an [API decision](../api.md#possible-calls).
+**Goal.** Get final state, features, traces or both from the same steps, without slowing down the simplest solve. Status is on the [roadmap](../roadmap.md#one-solver). The public call is an [open decision](../decisions.md#one-call-for-several-outputs).
 
 Traces with their events and thresholds marked are useful for diagnosing a run, teaching and inspecting a noisy result. **Save them only for chosen members.** At scale, even a small grid should not store every member's trace, and rarely every step.
 
@@ -26,7 +26,7 @@ Who owns the context, buffers and programs is a separate question from how the l
 
 - **Compile cost.** A feature program takes several times as long to build as a final-state program ([measured](kernels.md#what-we-have-measured)). Building every family up front would charge a plain solve for all of them, so build each one the first time it is used. Measure whether one combined source compiles faster than the sum.
 - **Features and a trace of the same window.** There are three routes. *Continue*: the second call starts where the first ended, so the outputs cover different windows. *Replay*: a second pass from the saved start matches the first only if the start holds everything a call [continues from](../reference/continuation.md#what-continues), plus the random state with its spare normal and prepared increment and the observer state. That per-member snapshot is also what [continuation](../reference/continuation.md), [pieces and batches](long-runs.md) need, so define it once. *One loop*: the shared loop with optional storage, the last row of the prototype table below.
-- **Control.** A call that names its outputs ([option B](../api.md#possible-calls)) lets a planner choose one loop when one is built and replay launches otherwise, without changing the call. Replay also needs the [observer reset rule](../api.md#open), or it can continue from stale history.
+- **Control.** A call that names its outputs ([option B](api.md#possible-calls)) lets a planner choose one loop when one is built and replay launches otherwise, without changing the call. Replay also needs the [observer reset rule](../decisions.md#observers-after-a-transient), or it can continue from stale history.
 - **Value.** Uncertain. The gain is mostly teaching, figures and diagnosing a noisy member. Weigh it against the added state that a solver object must keep consistent.
 
 ## What the loop must support
@@ -60,7 +60,7 @@ The three kernels already make the same step call and use the same stop rules. I
 1. Write down which design to use and why.
 2. Move transient, trajectory and features onto the loop one at a time, behind the existing calls.
 3. Extend to stochastic Euler, persistent and normalized observers, and adaptive retries.
-4. Settle what happens when a [trace fills while measuring](../api.md#open). Check an event at a save point.
+4. Settle what happens when a trace fills while measuring, which is [parked](../decisions.md#parked) until then. Check an event at a save point.
 
 ## Selective threshold outputs
 

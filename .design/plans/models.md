@@ -33,7 +33,7 @@ Each input format could produce the same internal description of the model: stat
 | Build the model separately from the solver | [Kernels](kernels.md) |
 | Rewrite expressions that lose precision or overflow | [Numerical safeguards](../reference/numerics.md) |
 | Pass expressions to a differentiation package and receive a Jacobian | [Numerical methods](numerics.md#jacobians) |
-| Describe event conditions and measured quantities | [Custom detectors](../ideas.md#measurements) |
+| Describe event conditions and measured quantities | [Custom detectors](../roadmap.md#measurements) |
 
 **Questions**
 

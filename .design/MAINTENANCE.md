@@ -1,50 +1,35 @@
 # Maintaining project knowledge
 
-Keep what helps someone make a decision, change the software safely or interpret a result. Give each answer one home and link to it. Keep the [entry point](README.md) short.
+Keep what helps someone make a decision, change the software safely or interpret a result. Give each answer one home and link to it. The [page list](README.md#pages) says what each page holds and when an entry leaves.
 
 ## What to update
 
-| Change | Where it belongs |
+| When | Do this |
 | --- | --- |
-| Scientific meaning or supported behavior | The implementation, a test that would catch the error and the relevant user guide. Keep any lasting implementation constraint in the matching [technical reference](README.md#technical-references). |
-| Package capability, ownership or compatibility | [Architecture](architecture.md) |
-| Project boundary or decision criterion | [Principles](principles.md) |
-| Priorities, order or status of work | [Roadmap](roadmap.md) only. Plans and other pages link to it. |
-| How a stream will be built and checked | Its [plan](plans/). Add one when the detail no longer fits in a roadmap row. |
-| Public call, result shape or default | [API design](api.md#decisions). Move the row to **Settled** once agreed. |
-| Bug or limit that isn't being fixed now | [Known issues](known-issues.md), one entry for each, under its [area](known-issues.md#index). Small fixes can go straight to a patch and a check. |
-| Any idea | [Ideas](ideas.md). Merge duplicates. Keep every idea until the scope review, even when it is also on the roadmap. |
-| What another application needs | [Applications](plans/applications.md). Keep the application's own plans in its repository. |
-| Path or working practice | Update its readers, including [agent guidance](#agent-guidance). Check literal paths as well as links. |
+| Behavior changes | Update the implementation, a test that would catch the error and the user guide. If later changes must keep something, add that rule to the matching [lasting page](README.md#technical-references). |
+| Work is finished | Delete its entries from the [working pages](README.md#unfinished-work) in the same PR. Update the jobs that waited for it. Git keeps the history. |
+| You reproduce a bug | Add a [known issue](known-issues.md) and put it in a [batch](roadmap.md#fix-together). A small fix can go straight to a patch. |
+| You suspect a bug or have an idea | Add it to the [inbox](ideas.md#inbox). |
+| Someone could choose today | Open a [decision](decisions.md#open) and link the waiting job to it. If it needs an experiment first, keep it in the [plan](plans/). |
+| A path or working practice changes | Update its readers, including [agent guidance](#agent-guidance). Check literal paths as well as links. |
 
-### Where a defect's facts live
+Move an entry instead of copying it. If it fits on two pages, choose the one that would change if the fact changed.
 
-Split a defect by the document that would change if the fact changed, and link instead of repeating.
+## Lasting and working pages
 
-| Fact | Home |
-| --- | --- |
-| Symptom, evidence, workaround and a one-line fix with its check | [Known issues](known-issues.md). Keep the numbers here. |
-| The rule a fix must keep, or a constraint that outlives the bug | The matching [technical reference](README.md#technical-references), without evidence numbers |
-| How to fix or build it, the options and what each costs | The stream's [plan](plans/) |
-| Status, priority and which jobs to do together | [Roadmap](roadmap.md) |
-| A question only the maintainers can settle | [API design](api.md#open), as the question and the options |
-| A report you couldn't reproduce | [Ideas inbox](ideas.md#inbox) |
-
-State a measurement with the version and device, not the date or the review that found it. Git records when. The home of an entry says how sure we are: known issues are reproduced, and the inbox is not.
+- A lasting page never links to a working page. Finished work can then be deleted without editing it.
+- Write a lasting page as rules: "an edit must keep the noise path", not "an edit loses the noise path today".
+- State a measurement with the version and device, not the date or the review that found it.
+- Add a page only for a distinct recurring question, and link it from the [page list](README.md#pages).
 
 ## Keep the roadmap current
 
 - **Starting.** Check [what touches what](roadmap.md#what-touches-what) for overlap with work in progress. Link the issue or PR from the row.
 - **Exploring.** Write the question before starting. Finish with a short answer in the plan, then mark the next job Ready, Decide or dropped.
-- **Deciding.** Record the answer in [API design](api.md#decisions) and change the waiting rows to **Ready**.
-- **Finishing.** Remove the row and any known issue it fixed. Update rows that waited for it and move the next job up. Record supported behavior where readers need it. For example, the [readback rule](reference/opencl.md#output-validity-and-readback) stays with the test that catches the error. The debugging timeline belongs in Git.
+- **Deciding.** Replace the decision with a row in [settled](decisions.md#settled) and change the waiting work to Ready. To park it instead, say what would bring it back.
 - **Before a release.** Check that every **Now** row is still wanted and every **Ready** row really is.
 
-Keep only one or two jobs in **Now** for each stream unless they are small. Remove a plan when its work is done.
-
-## Before removing an idea
-
-Rewrites can drop ideas by accident. When you shorten or replace a page, check that each idea from the old version is still in [ideas](ideas.md), a plan or the roadmap. Cut ideas only in a scope review, and say so in the commit.
+Keep only one or two jobs in **Now** for each stream unless they are small.
 
 ## Agent guidance
 
@@ -80,7 +65,7 @@ Keep large timing studies and device-specific experiments in scripts. Check equa
 
 - Keep a neutral, professional tone. Refer to roles or projects instead of people. Present an untested idea as a question or an option, and support any comparison with evidence.
 - Verify claims against code and tests. Flag changes to defaults, result meaning or priorities for review. Label proposals and preserve uncertainties.
-- Add a page only for a distinct recurring question. Link it from the entry point. Follow affected links in a fresh checkout.
+- When you shorten or replace a page, check that every idea on it still has a home. A link to a page doesn't prove the idea is there.
 - Remove superseded instructions and completed checklists in the same change. Keep scratch files out of version control.
 
 ## Recovering history

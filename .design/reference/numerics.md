@@ -23,27 +23,15 @@ The [NumPy example](../../examples/single_precision_accuracy.py) illustrates ari
 
 ### Time means need a quadrature rule
 
-Compensation fixes rounding in a sum. It doesn't choose the rule that the sum approximates. Every observer weights an accepted step by its end value, a first-order rule, and the [error is large for an adaptive run](../known-issues.md#time-means-use-the-end-of-each-step). In the decay test there, a trapezoid over the same steps was far closer, and a trapezoid corrected by the slope difference, `h²(dx_prev − dx)/12`, was within 0.001%. These are candidates, not a decision:
-
-| Rule | Needs | Caution |
-| --- | --- | --- |
-| Trapezoid | The previous sample, which event observers already keep and `summary` doesn't | Second order only |
-| Trapezoid with the slope correction | The previous sample and slope | Slopes of a stochastic model include noise. Use the plain trapezoid there, and for auxiliaries. |
-| The mean as one more integrated state | One extra state under error control | It changes the accepted steps |
-
-On equal steps over whole periods, endpoint rules can look very accurate, because endpoint errors partly cancel. Adaptive steps correlate with phase and remove that cancellation, so test means on a transient and with adaptive steps. A test against the mean of sampled endpoints can't detect the problem.
+Compensation fixes rounding in a sum. It doesn't choose the rule that the sum approximates. Test a mean on a transient and with adaptive steps. On equal steps over whole periods, endpoint errors partly cancel and a poor rule can look very accurate. Adaptive steps follow the phase and remove that cancellation. A test against the mean of sampled endpoints can't detect the problem.
 
 ### Tolerances must be representable
 
-Adaptive control divides every error by `abstol / reltol`. A zero, infinite or NaN `reltol`, or a ratio that overflows, makes the scale infinite and every error zero, and the first step is accepted ([known issue](../known-issues.md#adaptive-error-control-can-switch-off)). Check tolerances in the solver's precision, not only in Python: `1e-50` rounds to zero in single precision. Rebase times too, because a [far span](../known-issues.md#a-span-far-from-zero-loses-its-small-endpoint) loses its small endpoint in the duration before compensation can help.
+Adaptive control divides every error by `abstol / reltol`. A zero, infinite or NaN `reltol`, or a ratio that overflows, makes the scale infinite and every error zero, and the first step is accepted. Check tolerances in the solver's precision, not only in Python: `1e-50` rounds to zero in single precision. Check time spans the same way. A span far from zero can lose its small endpoint in the duration before compensation can help.
 
 ### Stepper constants share the model's namespace
 
-The stepper tableaux define unprefixed macros such as `A2`, `B21`, `C1` and `E1` that are visible to the right-hand side, and some are unparenthesized expressions. A model name that matches one is [silently replaced](../known-issues.md#model-names-clash-with-stepper-macros). Prefix or undefine them, and build each model under every stepper when changing them.
-
-### Integer widths in addressing
-
-Member offsets in `transient.cl`, `features.cl` and `initializeObserver.cl` use signed `int`, unlike the trajectory kernel, which uses `size_t`. See [addressing and limits](opencl.md#structs-and-execution-changes) for the boundary and the test to write.
+A macro that a stepper defines is visible to the right-hand side and silently replaces a model name that matches it. Prefix or undefine every one, and build each model under every stepper when changing them.
 
 ## Reviewing floating-point changes
 

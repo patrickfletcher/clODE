@@ -21,9 +21,9 @@ Begin with one nonstiff problem, one moderately stiff and one very stiff. Record
 
 | Family | Why consider it | Needs |
 | --- | --- | --- |
-| PI and PID controllers | Smoother step changes and fewer rejected steps | Saved error history for each member |
-| Other explicit pairs | Better accuracy for the work. HE12 and Cash–Karp headers already exist, but neither is a registered stepper. | Coefficients checked against published tableaux |
-| Dense output between steps | Interpolating accepted states would give output at requested times without extra steps. Hermite interpolation between endpoints reuses the stored slopes. | Never use a deterministic interpolant for a Brownian path, and check the order against an exact solution |
+| PI and PID controllers | Smoother step changes and fewer rejected steps. The `soderlind-controller` branch has an early attempt. | Saved error history for each member |
+| Other explicit pairs | Better accuracy for the work. HE12 and Cash–Karp headers already exist, but neither is a registered stepper. | Coefficients checked against published tableaux, or generated from them |
+| Dense output between steps | Interpolating accepted states would give output at requested times without extra steps. Hermite interpolation between endpoints reuses the stored slopes. Some methods have their own interpolant. | Decide how accurate it has to be. Never use a deterministic interpolant for a Brownian path, and check the order against an exact solution |
 | Low-storage explicit methods | Fewer registers for larger models | A footprint comparison |
 | Stabilized explicit methods, such as RKC | Larger stable steps without a Jacobian. [One GPU study](https://arxiv.org/abs/1309.2710) found them effective for moderately stiff chemistry. | An estimate of the fastest rate |
 | Linearly implicit (Rosenbrock) methods | Stiff models without a nonlinear iteration | A Jacobian and a small linear solve |
@@ -54,6 +54,18 @@ A solver that stops at the first nonfinite state needs a check every step. It al
 
 The Intel build log reported a vectorized loop for the stock kernel and none with the branch, and a masked rollback did not recover the speed. Treat these as a reason to compare an accumulated invalid flag and vector-friendly loop exits on larger models, not as a general speed claim. Checking only candidates, end slopes and errors does not check every stage, and no sampler can see a singularity between stages. See the [blow-up entry](../known-issues.md#a-blow-up-can-be-reported-as-completed).
 
+## Time means
+
+[Time means](../known-issues.md#time-means-use-the-end-of-each-step) need a second-order rule. Compare these on a transient with adaptive steps, then use one.
+
+| Rule | Needs | Caution |
+| --- | --- | --- |
+| Trapezoid | The previous sample, which event observers already keep and `summary` doesn't | Second order only |
+| Trapezoid corrected by the slope difference, `h²(dx_prev − dx)/12` | The previous sample and slope | Slopes of a stochastic model include noise. Use the plain trapezoid there, and for auxiliaries. |
+| The mean as one more integrated state | One extra state under error control | It changes the accepted steps |
+
+In the decay test of that known issue, the corrected trapezoid was within 0.001%.
+
 ## Tolerances
 
 Error control divides by `abstol / reltol`. Validate tolerances in the solver's precision: finite, nonnegative and at least one positive, with a ratio the precision can represent. See the [known issue](../known-issues.md#adaptive-error-control-can-switch-off) and the [numerical safeguards](../reference/numerics.md).
@@ -66,4 +78,4 @@ Error control divides by `abstol / reltol`. Validate tolerances in the solver's 
 4. Try one stabilized explicit method and one linearly implicit method on the same problems.
 5. Decide whether fully implicit methods are worth it.
 
-Settings for each method need [a home](../api.md#open) before a new family becomes public. See the [numerical safeguards](../reference/numerics.md#when-assessing-new-methods) and [validation guide](../reference/validation.md) when comparing.
+Settings for each method need [a home](../decisions.md#settings-for-one-method) before a new family becomes public. See the [numerical safeguards](../reference/numerics.md#when-assessing-new-methods) and [validation guide](../reference/validation.md) when comparing.

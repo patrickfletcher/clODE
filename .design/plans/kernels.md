@@ -45,7 +45,18 @@ There are three ways to avoid compiling the same source twice.
 | A program binary reloaded into each simulator's context | Retrieve the binary after the first build and rebuild from it | Binaries depend on the driver and device. The same key and checks as a [disk cache](#keeping-programs-between-sessions) apply. |
 | One simulator that owns several kernels, built when first used | The [solver object](unified-solver.md#one-object-that-owns-several-kernels) holds the context, buffers and one program per kernel family | Doesn't help separate instances. A request for features and a trace compiles two programs, about as long as two simulators did. |
 
-Kernel objects stay per simulator in both options, because arguments are set on them. A cached kernel object that two simulators share would mutate each other's arguments.
+Kernel objects stay per simulator in every option, because arguments are set on them. A cached kernel object that two simulators share would mutate each other's arguments.
+
+Two callers that share a runtime could also interleave between setting arguments and launching. That is suspected, not run.
+
+## Offsets and parameter tables
+
+Read from the 0.10.0 code. Nothing this large was run.
+
+- `transient`, `features` and `initializeObserver` compute member offsets with signed `int`, and so does each observer's `finalizeFeatures`. Only `trajectory` uses `size_t`. At 65,536 members, column 32,768 starts at 2³¹ elements.
+- Every loop declares `p[N_PAR]`, even for a model with no parameters, and passes the ensemble's parameters as `__constant`. Buffers past the reported limits did run: 262,152 bytes on NVIDIA, which reports 65,536, and more than Intel's 131,072.
+
+Change both to match the [addressing rules](../reference/opencl.md#structs-and-execution-changes).
 
 ## Keeping programs between sessions
 
@@ -53,7 +64,6 @@ A saved binary must be keyed by the contents of every source file and header tha
 
 ## Keep in mind
 
-- Give each simulator its own kernel objects, even when programs are shared, because arguments are set on them.
 - Use what PyOpenCL offers for caching, diagnostics and capturing a failed call before writing our own.
 - Keep direct control of programs, kernels, buffers and queues for the solver itself.
 - Compare results as well as speed. Compiler options can change event decisions.

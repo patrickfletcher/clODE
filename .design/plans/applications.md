@@ -9,11 +9,11 @@ Add a need only when clODE has to change to meet it.
 | Need | Used by | Today |
 | --- | --- | --- |
 | Solve again quickly after changing inputs | Gridtool, databases | A 128 × 128 plane of the [burst model](../../docs/spike_counting.md) took about 0.5 s with one reused simulator (0.10.0, one GPU). A new simulator [recompiles](../known-issues.md#every-new-simulator-recompiles). |
-| Say where a run starts: fresh or from the last state | All | A reused simulator [continues silently](../known-issues.md#new-parameters-keep-the-last-state-and-reset-every-clock). [Open decision](../api.md#open). |
-| Know what happened to each member | All | `get_status()` exists, but nothing prompts you to look. [Open decision](../api.md#open). |
-| Match a result to its inputs | All | By position. [IDs](../api.md#open) are an open decision. |
+| Say where a run starts: fresh or from the last state | All | A reused simulator [continues silently](../known-issues.md#new-parameters-keep-the-last-state-and-reset-every-clock). [Open decision](../decisions.md#where-a-new-ensemble-starts). |
+| Know what happened to each member | All | `get_status()` exists, but nothing prompts you to look. [Open decision](../decisions.md#members-that-stop-early). |
+| Match a result to its inputs | All | By position. [IDs](../decisions.md#parked) are parked until batches are built. |
 | Look closer at one member | All | Set up a second simulator with the same settings and rerun. [One solver](unified-solver.md) would remove the duplicate setup. |
-| Describe each quantity by name, default and bounds | Gridtool, databases | Each application builds its own table. [Open decision](../api.md#open). |
+| Describe each quantity by name, default and bounds | Gridtool, databases | Each application builds its own table. [Parked](../decisions.md#parked) until the scripts below are written. |
 | See progress, cancel and keep finished work | Gridtool, databases | Possible by [splitting the time span](long-runs.md#what-already-works) yourself. |
 | Run more members than fit in memory | Databases | Split the table yourself. [Batches](long-runs.md) are planned. |
 | Repeat a noisy run | Databases, teaching | Needs the [seeding fix](random-numbers.md#1-fix-seeding). |
@@ -60,7 +60,7 @@ Copy the six lines above and fill them in. Then add its name to the needs it sha
 1. [Share compiled programs](kernels.md) between simulators.
 2. Write a short script that behaves like Gridtool without a window. Set a base point, solve a plane, step a third quantity and pull one trace.
 3. Write a short script that behaves like a database. Run a table in uneven batches, filter it and rerun chosen rows.
-4. Note every place the API gets in the way. Those notes feed the [API decisions](../api.md#open).
+4. Note every place the API gets in the way. Those notes feed the [API decisions](../decisions.md#open).
 
 **Done when**
 

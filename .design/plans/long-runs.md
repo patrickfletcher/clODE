@@ -31,11 +31,11 @@ Fixed steps need windows that are whole multiples of `dt`. Each window's length 
 | --- | --- | --- |
 | 1. A helper around the loop above | Progress, cancel and results so far, for runs without an event goal | Nothing |
 | 2. A stop time and a finished flag for each member | The same for runs with an event goal | The [shared loop](unified-solver.md#what-the-loop-must-support) |
-| 3. Batches | More members than fit in memory | The [seeding fix](random-numbers.md#1-fix-seeding) |
+| 3. Batches | More members than fit in memory | The [seeding fix](random-numbers.md#1-fix-seeding) and an estimate of memory per member before a run |
 | 4. Trace pages | Long traces without one huge buffer | A sample count that continues across calls |
 | 5. Overlapping copies | Less idle time when saving traces | Trace pages and measurements. The [copy was a small part](../known-issues.md#results-pass-through-python-lists) of a feature run. |
 
-Batches and pieces should combine. Keep the loop in Python, where progress and cancel are easy to follow. Splitting by global member ID, scattering results back by ID and keeping each member's noise identity let batches match one solve. Pieces need a finished mask for each member and saved step, controller, noise, history and stride state. Compare split runs with continuous ones, not only latency. Pieces measured in steps give variable physical progress but avoid forcing extra adaptive endpoints. Settle what a partial result means before streaming goes into the shared loop.
+Batches and pieces should combine. Keep the loop in Python, where progress and cancel are easy to follow. Large batches also hit [offset and parameter-table limits](kernels.md#offsets-and-parameter-tables). Splitting by global member ID, scattering results back by ID and keeping each member's noise identity let batches match one solve. Pieces need a finished mask for each member and saved step, controller, noise, history and stride state. Compare split runs with continuous ones, not only latency. Pieces measured in steps give variable physical progress but avoid forcing extra adaptive endpoints. Settle what a partial result means before streaming goes into the shared loop.
 
 ## Define finished
 
@@ -43,12 +43,7 @@ Batches and pieces should combine. Keep the loop in Python, where progress and c
 - Leave finished and failed members alone. Separate a pause from a hard limit.
 - Decide what happens on overshoot, when an event and the end time coincide, after cancel and when a member makes no progress.
 
-## Open questions
-
-- Should features between pieces be totals so far, values for each piece, or both?
-- Should a piece be a length of time or a number of steps? Members that take small steps can make a time piece slow.
-- What should the helper look like: an option on each call, or a separate function?
-- How much belongs in clODE, and how much in an application?
+[What the helper looks like](../decisions.md#a-helper-for-long-runs), and whether a piece is a time or a step count, is an open decision.
 
 ## Compare with one plain run
 
