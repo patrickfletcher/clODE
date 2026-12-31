@@ -15,7 +15,7 @@ On Windows, use `.\.venv\Scripts\Activate.ps1` in PowerShell instead of `source 
 
 ## Install from PyPI
 
-Check [published versions](https://pypi.org/project/clode/#history). If 0.10 is not listed yet, use the [source checkout](#install-from-a-source-checkout) below. Otherwise, install the latest 0.10.x release in your environment.
+Install the latest compatible [0.10 release](https://pypi.org/project/clode/) in the active environment.
 
 ```bash
 python -m pip install "clode~=0.10.0"
@@ -41,7 +41,7 @@ The clODE wheel contains the OpenCL kernel sources. PyOpenCL compiles them for t
 ### Known runtime issues
 
 - **PoCL 7.2 on Linux x86-64.** With `pocl-binary-distribution==7.2`, earlier adaptive kernels sometimes reported `COMPLETED` too early, undercounted events or returned incorrect means. The revised stepper passed the previously failing checks on the same CPU. A separate integer-only OpenCL test still produced incorrect loop counts for independent work items. clODE retains its advisory warning for this CPU runtime. Prefer PoCL 5.0 or another validated runtime. See [Checking a PoCL 7.2 CPU](#checking-a-pocl-72-cpu).
-- **Intel CPU on Windows.** On driver `2022.13.3.0.16_160000`, some larger normalized Schmitt ensembles terminated the Python process during observer initialization or feature extraction. This also happened with event retention disabled. The cause remains open. Small runs can succeed on the same device. Use another validated device for these ensembles.
+- **Intel CPU on Windows.** On driver `2022.13.3.0.16_160000`, some larger normalized Schmitt ensembles terminated the Python process during observer initialization or feature extraction. An absolute threshold-crossing ensemble of a few hundred members did the same. This also happened with event retention disabled, and retaining thousands of events in double precision overflowed the stack. The cause remains open. Small runs can succeed on the same device. Use another validated device for these ensembles.
 
 You can [select a device explicitly](init_runtime.md). clODE leaves work-group sizing to the OpenCL runtime and uses the same compiler options across drivers.
 
@@ -56,7 +56,7 @@ python -I -c "import clode; print(clode.__version__); clode.print_opencl()"
 ```
 
 Check that the expected CPU or GPU appears before running the [first simulation](getting_started.md).
-Use the platform and device IDs reported by clODE; their order can differ from `clinfo -l`.
+Use [the device IDs reported by clODE](querying_opencl.md#ordering-note).
 
 To check driver versions, run the following in Python.
 

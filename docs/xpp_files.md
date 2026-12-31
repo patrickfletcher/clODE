@@ -47,3 +47,13 @@ filename = clode.convert_xpp_file("decay.xpp")
 ## Limitations
 
 The converter handles a subset of XPP syntax, does not preserve formatting, and supports only some exponent expressions. Inspect the generated equations and check the results against a known solution before using a new model.
+
+Known cases that compute something other than what the XPP text says:
+
+- `1/2` is integer division and gives 0. Write `1.0/2.0`.
+- Decimal literals become single-precision constants, even when the simulator runs in double precision.
+- Exponents are matched by text, so a multi-digit exponent can combine with another name. With parameters `k` and `k0`, `k^20` became `k*k0`. Use single-digit exponents.
+- `y/k^2` becomes `y/k*k`. Write `y/(k^2)`.
+- A literal such as `1.0e-5` fails to build.
+
+Print `clode.format_opencl_rhs(*definitions)` as shown above to inspect the result.

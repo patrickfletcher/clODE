@@ -19,6 +19,8 @@ logger.info("Starting simulator build")
 
 You can pass either an integer logging level or a standard logging level name such as `"DEBUG"`, `"INFO"`, `"WARNING"`, or `"ERROR"`.
 
+`configure_logging(...)` replaces and closes any handlers already on the `clode` logger and turns off propagation to the root logger. With `capture_warnings=True` it does the same for the standard `py.warnings` logger, which affects every library in the process. With `capture_warnings=False` it switches off `logging.captureWarnings` and removes that logger's handlers, even if your application had enabled them. In an application that already configures logging, call it before your own setup or skip it, as shown under [Advanced use](#advanced-use).
+
 ## PyOpenCL diagnostics
 
 `configure_logging(...)` can also enable the PyOpenCL compiler-output switch for subsequent builds:
@@ -49,7 +51,7 @@ The following are explicit report helpers, not logger-driven output:
 
 - `clode.print_opencl()`
 - `simulator.print_devices()`
-- `simulator.print_status()`
+- `simulator.print_status()` describes the model, precision, method and device. Use [`simulator.get_status()`](continuation.md#solver-diagnostics-after-a-run) to see why each member stopped.
 
 They print when you call them, regardless of the configured log level.
 

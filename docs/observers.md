@@ -1,132 +1,43 @@
-# Observers
+<div id="observers"></div>
 
-Observers are the mechanism behind `FeatureSimulator`. They maintain per-ensemble state on the device and reduce trajectory information as integration proceeds, which lets clODE compute summary quantities without storing the full trajectory.
+# Observer rules
 
-## Built-in observer modes
+Start with [feature extraction](feature_extraction.md) to choose and configure an observer. Use this page to interpret what was counted, when the event occurred and which measurements contributed to a summary.
 
-Choose an observer when constructing a `FeatureSimulator`.
-
-```python
-import clode
-
-
-integrator = clode.FeatureSimulator(
-    src_file="test/van_der_pol_oscillator.cl",
-    variables={"x": 0.0, "y": 1.0},
-    parameters={"mu": 1.0},
-    observer=clode.Observer.schmitt_trigger,
-    stepper=clode.Stepper.dormand_prince,
-    t_span=(0.0, 1000.0),
-)
-```
+<div id="built-in-observer-modes"></div>
 
 ## Choosing a detector
 
-| Observer | What increments `event count` | Stored streams | Interval |
-| --- | --- | --- | --- |
-| `threshold_crossing`, `normalized_threshold_crossing` | A crossing in a selected direction | `event` | Crossing to crossing |
-| `schmitt_trigger`, `normalized_schmitt_trigger` | An up transition | `up`, `down` | Up to next up |
-| `local_max` | A local maximum | `localmax`, `localmin` | Peak to peak (`IMI`) |
-| `normalized_neighborhood_return` | An exit from a ball around a sampled point in state space | `event` | Exit to exit |
-| `summary` | No event detection | None | Trajectory summaries only |
+| Detector | What increments `event count` | Stored streams |
+| --- | --- | --- |
+| Threshold | A crossing in the selected direction | `event` |
+| Schmitt | An up transition | `up`, `down` |
+| Local maximum | A peak | `localmax`, `localmin` |
+| [Neighborhood return](#how-neighborhood-returns-are-timed) | An exit from a ball around the sampled state | `event` |
 
-With `direction=clode.EventDirection.either`, consecutive crossings can be half an oscillation apart. Use a single direction or Schmitt hysteresis for a full cycle. For a trajectory that crosses the same level several times per cycle, a neighborhood can distinguish passages using the other state variables.
+The `period` field measures the interval between consecutive counted events. For local maxima the corresponding field is the inter-maximum interval (`IMI`). The summary observer records no events.
+
+With `direction=clode.EventDirection.either`, consecutive crossings can be half an oscillation apart. Check that the selected event occurs once per cycle before interpreting the interval as a period.
 
 ## Observer parameters
 
-Use `observer_configuration=` at construction or `set_observer_configuration(...)` on an existing simulator. Specify `observer=` when one configuration class can select either an absolute or a normalized detector.
+Pass `observer_configuration=` when creating a simulator or call `set_observer_configuration(config, observer=...)` on an existing one. Specify the observer when a configuration can describe both an absolute and a normalized detector.
 
-Use `clode.ThresholdCrossingConfig` for both threshold-crossing families:
+- **Threshold** uses `threshold` and `direction`. Select rising, falling or either.
+- **Schmitt** uses `x_up_threshold >= x_down_threshold`. A positive gap reduces chatter. Equal levels still give separate up and down streams.
+- **Local maximum** uses one `event_var` for detection, stored extrema and the range gate. Set it with `LocalMaximumConfig`. With the legacy keywords or `set_observer_parameters(event_var=...)`, detection can follow a different variable from the one reported.
+- **Neighborhood return** uses a falling crossing of `anchor_threshold` on `event_var` to select the center of the ball. The threshold is a fraction of that variable's warmup range.
 
-```python
-integrator = clode.FeatureSimulator(
-    ...,
-    observer=clode.Observer.normalized_threshold_crossing,
-    observer_configuration=clode.ThresholdCrossingConfig(
-        event_var="x",
-        feature_var="x",
-        threshold=0.75,
-        direction=clode.EventDirection.rising,
-        min_amp=0.1,
-        max_event_timestamps=16,
-    ),
-)
-```
+`max_event_count` can stop integration at the accepted endpoint that confirms an event. The solver time may therefore be later than the interpolated event. A step that also reaches the window end reports `COMPLETED`. Check the count alongside [status](continuation.md#solver-diagnostics-after-a-run). The default is 100, so a run with more events stops early with `TERMINAL_EVENT_REACHED`. Use `max_event_count=0` for no limit. The goal is tested for equality with the running count, so a member that reached it in an earlier call isn't stopped by it again. Set `0` when you continue a run in several calls.
 
-Use `clode.SchmittTriggerConfig` for the semantic Schmitt families:
-
-```python
-integrator.set_observer_configuration(
-    clode.SchmittTriggerConfig(
-        event_var="x",
-        feature_var="x",
-        max_event_count=128,
-        max_event_timestamps=16,
-        min_amp=0.1,
-        x_up_threshold=0.3,
-        x_down_threshold=0.2,
-    ),
-    observer=clode.Observer.normalized_schmitt_trigger,
-)
-```
-
-Set `x_up_threshold >= x_down_threshold`. A positive gap reduces chatter. Equal levels still produce separate up and down streams.
-
-Use `clode.LocalMaximumConfig` with `clode.Observer.local_max` for maxima-triggered extrema tracking:
-
-```python
-integrator.set_observer_configuration(
-    clode.LocalMaximumConfig(
-        event_var="x",
-        min_amp=0.1,
-        max_event_timestamps=16,
-    ),
-    observer=clode.Observer.local_max,
-)
-```
-
-`LocalMaximumConfig` uses one variable for detection, stored extrema and the `min_amp` gate.
-
-Use `clode.NeighborhoodReturnConfig` with `clode.Observer.normalized_neighborhood_return` when you want the lean normalized neighborhood-return trigger:
-
-```python
-integrator.set_observer_configuration(
-    clode.NeighborhoodReturnConfig(
-        event_var="x",
-        feature_var="x",
-        anchor_threshold=0.25,
-        radius=0.15,
-        min_amp=0.1,
-        max_event_timestamps=16,
-    ),
-    observer=clode.Observer.normalized_neighborhood_return,
-)
-```
-
-`anchor_threshold` selects a falling section on `event_var`. `radius` is measured in the full state space after each coordinate has been scaled by its warmup range.
-
-Tune observer behavior with `set_observer_parameters(...)` when you want the older compatibility surface or need to pass the broad `ObserverParams` bundle.
-
-```python
-integrator.set_observer_parameters(
-    event_var="x",
-    feature_var="x",
-    max_event_count=128,
-    max_event_timestamps=16,
-    min_amp=0.1,
-    x_up_threshold=0.3,
-    x_down_threshold=0.2,
-)
-```
-
-`max_event_count` can stop integration at the end of the accepted step that confirms an event. The returned solver state can therefore be later than the interpolated event. `max_event_timestamps` only limits stored records. Changing it may rebuild the OpenCL program. Set it to zero to keep aggregates without storing events.
+`max_event_timestamps` limits retained records. Set it to zero to keep aggregates alone. Changing it may rebuild the OpenCL program. Existing code can still use `ObserverParams` and `set_observer_parameters(...)`.
 
 ## How detection works
 
 **Choose the trigger first.** `event_var` defines the crossing, peak or anchor and the units of `min_amp`. This gate compares the observed range (maximum minus minimum) against a floor. Reusing a voltage floor of 1 for a calcium trace with a range of 0.05 suppresses every calcium trigger. The floor does not filter individual voltage spikes.
 
 - One-pass detectors use a running range from the initial sample onward. Absolute thresholds use model units.
-- Normalized detectors use fractions of the warmup range. Warmup collects accepted step endpoints, excluding the initial point, then rewinds. The live pass keeps the levels fixed. Its range gate starts with the warmup range and can expand. Check short windows and monotone traces, where omitting the initial value can matter.
+- Normalized detectors use a calibration pass (warmup) to estimate each member's range from accepted step endpoints, excluding the initial point. Measurement starts from the same initial state as calibration. The levels stay fixed, but the range used for `min_amp` can expand. Check short windows and monotone traces, where omitting the initial value can matter.
 
 **Check the boundary rule.** Interpolation estimates where an accepted step met the rule. It cannot recover all the crossings hidden inside one step.
 
@@ -140,7 +51,19 @@ integrator.set_observer_parameters(
 
 Slope gates are optional per direction on `normalized_schmitt_trigger`. Give a fraction in `[0, 1]` of the respective warmup slope extreme. `None` or `0.0` disables a gate. The absolute Schmitt detector accepts only value boundaries.
 
+The absolute Schmitt detector also applies `min_amp` to its transitions, not only to what it records. While the range seen so far is below `min_amp`, a down crossing is ignored, and the detector then stays up and can miss the next up crossing as well. Keep `min_amp` below the range reached by the first crossing, or count with a threshold observer.
+
 A strict slope reversal can be found on the first step. A flat start, a same-sign touch such as `+, 0, +`, and several consecutive zero slopes do not establish a turn under this rule. A final zero without a following sample is unconfirmed. See [numerical accuracy](numerical_accuracy.md#locating-peaks-and-troughs) for the interpolation method and step-size checks.
+
+### How neighborhood returns are timed
+
+During a burst, voltage can cross the same level many times. The orbit might pass near a particular combination of voltage and calcium only once per burst. Use `normalized_neighborhood_return` to time repeated visits to that region of state space.
+
+A Poincaré return map pairs successive points where the orbit crosses a section in a chosen direction. Here a falling crossing serves only to choose the center of a ball. The detector centers it on the first sampled state below the level, scales each coordinate by its warmup range and ignores coordinates with zero range.
+
+The **first exit** marks departure. To count another exit, the solver must first sample the orbit back inside the ball. The `period` field measures time from one exit to the next, including the time spent inside on the next visit. A single exit gives no evidence of a return.
+
+A fast visit can fall entirely between accepted steps. Check that the orbit visits the ball once per cycle and that the [exit times](numerical_accuracy.md#neighborhood-return-exit-times) hold up when you reduce the step size.
 
 ## Which measurements belong to a period?
 
@@ -162,7 +85,7 @@ This period has **three** voltage maxima, including the one at time 7 during the
 
 ## Missing measurements
 
-Two Schmitt up events establish a period. Measuring a dip also requires a detected trough in the feature variable.
+Two Schmitt up events complete an interval. Measuring a dip also requires a detected trough in the feature variable.
 
 - **Same variable.** A continuous voltage trace that crosses up, falls to the lower threshold and crosses up again must reach a minimum in between. A flat minimum is a known detection limitation. The [reversal rule](#how-detection-works) recognizes `−, +` and `−, 0, +`. With two or more consecutive zero slopes, as in `−, 0, 0, +`, clODE misses the trough even though it records the period.
 - **Different variables.** Voltage can rise steadily between two calcium triggers. The calcium period and a voltage peak count of zero are well defined, but the voltage has no intervening trough.
@@ -184,13 +107,15 @@ Check solver status separately. The API does not report how many intervals contr
 
 All event observers retain time, state and auxiliary coordinates for the requested number of records. They also summarize trajectory values (minimum, maximum and time mean) and state derivatives (minimum and maximum). `summary` supports selecting trajectory statistics without tracking events.
 
+The time mean weights each accepted step by the value at its end, a first-order rule. A mean from a coarse step or a loose adaptive tolerance can be far from the integral of the trajectory even when the final state is accurate. Reduce `dtmax` or the fixed step until the mean stops changing, and compare with an integral you know. Minima and maxima come from accepted endpoints and omit the initial point, so include the initial state yourself and refine the step to check a peak.
+
 - Threshold and neighborhood observers report period, peak count and amplitude.
 - Schmitt adds up duration, down duration, duty and active dip.
 - `local_max` reports inter-maximum interval (`IMI`) and amplitude. Its event count is the number of counted peaks.
 
 ## Reading observer output
 
-For a Schmitt observer with retained events, inspect counts and validity before using a dip in a classifier.
+Use the [Schmitt example](feature_extraction.md#other-detectors) with retained events. Check the count and the value before comparing dips across complete windows.
 
 ```python
 import numpy as np
@@ -201,6 +126,7 @@ events = out.get_var_count("event")
 periods = np.maximum(events - 1, 0)
 dip = out.get_var_mean("active dip")
 has_dip = (periods > 0) & np.isfinite(dip)
+use = (status == clode.SolverStatus.COMPLETED) & has_dip
 up_times = out.get_timestamps("up")
 up_values = out.get_event_data("up", type="x")  # state or auxiliary name
 ```
@@ -208,6 +134,12 @@ up_values = out.get_event_data("up", type="x")  # state or auxiliary name
 Use `get_feature_names()` for exact names. `local_max` uses `"IMI"` for the interval and `type="value"` for the extremum channel. Neighborhood observers also report the anchor and range as `"{var}0"` and `"range {var}"`.
 
 Retained records are zero-padded across an ensemble. Count primary slots per trajectory with `min(event count, max_event_timestamps)`. Time zero is valid. A down or minimum occupies the slot of its preceding up or peak. A gap leaves that slot zero so later records stay aligned. A trailing secondary record with all fields zero can be indistinguishable from padding. Inspect the trajectory if this ambiguity matters.
+
+### Find events for a grid cell
+
+For a [parameter grid](continuation.md#match-diagnostics-to-a-parameter-grid) of shape `(ny, nx)`, read the count at `events[iy, ix]`. Both `get_timestamps()` and `get_event_data()` insert the event axis **between the two grid axes**. On a 2 × 3 grid with three retained slots, `up_times` has shape `(2, 3, 3)`. Use `up_times[iy, :, ix]` for that cell and keep only its valid slots. Taking `up_times[iy, ix, :]` would mix different members.
+
+Both methods remove axes of length one. With just one retained slot on the same grid, use `up_times[iy, ix]`. If storage is enabled and no member records an up event, `up_times` is empty.
 
 ## Custom observers
 

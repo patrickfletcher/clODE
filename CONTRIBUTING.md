@@ -60,32 +60,13 @@ python -I tools/check_readme.py
 python -m mkdocs build --strict
 ```
 
-Bundle intent:
+See [test selection and evidence](test/README.md) for the scope of each bundle.
 
-- `smoke`: driver-independent packaging and frontend checks.
-- `frontend`: user-facing conversion and ingestion checks.
-- `runtime_api`: public runtime and simulator contracts.
-- `numerics`: numerical regression coverage.
-- `release`: the OpenCL-backed release gate.
-- `opencl_internal`: focused tests for internal OpenCL support layers.
+## Documentation and project direction
 
-## Docs and public surfaces
+Start with the [maintainer guide](.design/README.md) for design decisions and open work. The [roadmap](.design/roadmap.md#work-streams) shows what is ready and [known issues](.design/known-issues.md) lists bugs to fix. Update the smallest relevant page when changing behavior, evidence or priorities. Keep durable lessons with the decisions they inform. Git holds historical plans.
 
-Keep the public-facing surfaces distinct:
-
-- `README.md`: GitHub landing page and package index long description.
-- `docs/index.md`: documentation home page.
-- `paper/paper.md`: research-facing narrative.
-
-When a change affects user workflows, examples, or project positioning, update the relevant public surface in the same pass. Keep public wording centered on the current Python package and supported workflows; do not add historical implementation archaeology to user-facing pages. Because `README.md` also serves as the package index long description, keep it concise and prefer absolute URLs over repo-relative links.
-
-## Maintainer planning docs
-
-The repo-local planning surface lives under `.design/`.
-
-- Start with `.design/README.md` and stop at the smallest read set that fits the task.
-- Keep the root `.design/` docs small and authoritative; move deep dives to `.design/reference/`, history to `.design/archived/`, and scratch work to `.design/tmp/`.
-- If a change affects package layout, the active implementation target, or the meaning of a reference note, update the smallest authoritative `.design` doc in the same pass.
+The [README](README.md) doubles as the package index description. Use absolute links there. Put usage and interpretation in the [user guides](docs/index.md) and research claims in the [paper](paper/paper.md).
 
 ## Pull requests
 
@@ -110,7 +91,7 @@ Use a clean checkout on `release/X.Y.Z`. Set `clode.__version__` to the candidat
 2. For a TestPyPI rehearsal, enter the exact candidate version. The `testpypi` job uses the repository's `PYPI_TEST_TOKEN` when configured. For Trusted Publishing, register this workflow and its `testpypi` environment on TestPyPI and leave that secret unset. In a fresh environment, install the dependencies from PyPI and install only the candidate from TestPyPI with `--no-deps`. Compare the file hashes to the workflow and run `python -I tools/check_readme.py` on an OpenCL device.
 3. Set the final version, update the installation text, and get the release PR reviewed. Verify CI and the Pages deployment on merged main. Check the [production Trusted Publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) for this repository, workflow `python_package_release.yml` and environment `pypi` before tagging.
 
-**A new final version tag such as `vX.Y.Z` initiates production publication.** Only push it after approval, on the tested main commit. The workflow checks main ancestry and version agreement, reruns the installed-wheel tests, and uploads the checked artifacts. Verify a fresh PyPI installation and the matching GitHub release afterward.
+**A new final version tag such as `vX.Y.Z` initiates production publication.** Only push it after approval, on the tested main commit. The workflow checks main ancestry and version agreement, reruns the installed-wheel tests, and uploads the checked artifacts. It does not create the GitHub release, so create it from the changelog notes. Then verify a fresh PyPI installation.
 
 ## Scope notes
 

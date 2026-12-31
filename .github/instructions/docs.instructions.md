@@ -1,16 +1,12 @@
 ---
-applyTo: "docs/**"
-description: Use when editing user docs under docs/. Keep docs workflow-shaped, current-package focused, and aligned with the docs IA plan.
+applyTo: "README.md,CHANGELOG.md,CONTRIBUTING.md,docs/**,examples/**,mkdocs.yml,paper/paper.md"
+description: Edit clODE guides, examples, site navigation and publication text.
 ---
 
-# Docs Rules
+# Writing for users
 
-- Keep docs centered on the current Python package, supported workflows, and reproducible usage.
-- Prefer task-oriented guides over broad architectural narration.
-- Keep `docs/index.md` as docs-site orientation, not a second copy of the package landing page.
-- Treat `docs/examples.md` as a curated appendix, not the main place where concepts are introduced.
-- Keep installation, getting-started, guides, examples, and reference roles distinct.
-- Avoid development-history narration, removed internal layers, or migration archaeology in user-facing pages.
-- If the docs information architecture, page ownership, or wording boundary is changing, consult `.design/reference/docs_layout_plan.md` and `.design/reference/public_surfaces_plan.md`.
-- If the task coordinates wording across `README.md`, `docs/`, or `paper/paper.md`, use the `public-surface-sync` skill.
-- Tie important numerical, continuation, and performance claims to runnable examples, docs pages, or maintained tests.
+Follow the [guide for each audience](../../.design/MAINTENANCE.md#writing-for-users). Describe supported workflows and tradeoffs. Back numerical, continuation and performance claims with a runnable example or a maintained test.
+
+- Keep README links absolute for PyPI. Follow the [site checks](../../.design/MAINTENANCE.md#documentation-site) for navigation and examples.
+- For the paper, [compare specific workloads](../../.design/reference/validation.md#evidence-for-a-paper) and qualify claims by the tested conditions.
+- Use [public-surface-sync](../skills/public-surface-sync/SKILL.md) when coordinating a claim across pages.

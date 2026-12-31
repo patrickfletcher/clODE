@@ -1,0 +1,30 @@
+/* Keep the measurement and its interpretation visible together. */
+.rst-content .wy-table-responsive table th,
+.rst-content .wy-table-responsive table td {
+    white-space: normal;
+    vertical-align: top;
+    line-height: 1.5;
+    overflow-wrap: break-word;
+}
+
+.rst-content :not(pre) > code {
+    color: #154e68;
+    background: #edf5f8;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    font-size: 0.88em;
+}
+
+.rst-content .katex-display {
+    overflow-x: auto;
+    padding: 0.25em 0;
+}
+
+@media screen and (max-width: 600px) {
+    .rst-content .wy-table-responsive table th,
+    .rst-content .wy-table-responsive table td {
+        padding: 0.5em;
+        font-size: 0.85rem;
+    }
+}

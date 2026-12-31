@@ -67,6 +67,8 @@ With the default script parameters:
 
 This is the clearest current empirical justification for the Neumaier-style integral path used in `summary`.
 
+Compensation removes rounding error in the sum. It does not change the quadrature rule: each accepted step is weighted by the value at its end, so the mean also has a first-order discretization error that shrinks only with the step size. Check a mean against a known integral or a finer step before comparing it across settings.
+
 ## Feature Windows and Elapsed-Time Origin
 
 Compensating the numerator is only part of the mean problem. The denominator still needs a trustworthy elapsed time.
@@ -146,6 +148,8 @@ $$
 
 The controller uses the largest ratio of error to this bound. For a positive ratio $r$, its unconstrained step multiplier is $0.8\,r^{-1/(p+1)}$, with $p=2$ for BS23 and $p=4$ for Dormand–Prince. Growth is capped at five, including when the estimate is zero. A successful retry does not increase the next proposal. [Step limits](continuation.md#adaptive-step-limits) still apply. Other implementations of the same pair can use different error scales and step controllers.
 
+Use a finite positive `reltol` whose ratio with `abstol` is representable in the solver's precision. The controller divides each error by `abstol / reltol`. With `reltol=0`, or a ratio that overflows, that scale is infinite, every error becomes zero and the first step is accepted whatever its error, with status `COMPLETED`.
+
 `COMPLETED` reports that the solver integrated the requested duration. The local error estimate can still underestimate the error in a step. Repeat representative solves with smaller `dt` and `dtmax`, and compare the states and event times you use.
 
 For example, take $x'=-a x$ and a trial of width $h$. For BS23 the difference between the two estimates is $x (ah)^3 (1-ah)/48$. At $ah=1$ this vanishes in exact arithmetic. Both estimates give $x/3$, about 9.4% below the exact value $x/e$ for positive $x$. Tightening tolerances alone can miss this case even in double precision.
@@ -154,7 +158,7 @@ For example, take $x'=-a x$ and a trial of width $h$. For BS23 the difference be
 
 Run the example from a source checkout:
 
-```python
+```bash
 python examples/single_precision_accuracy.py
 ```
 
@@ -181,7 +185,7 @@ See [how detection works](observers.md#how-detection-works) for warmup behavior.
 
 ### Schmitt-trigger-style hysteresis with separate up/down thresholds
 
-In `normalized_schmitt_trigger`, `x_up_threshold` and `x_down_threshold` are interpreted as fractions of the warmup-pass amplitude range on `event_var`, not as absolute state-variable values.
+In `normalized_schmitt_trigger`, `x_up_threshold` and `x_down_threshold` are fractions of the range of `event_var` measured during warmup.
 
 On a coarse sine wave with a high-frequency ripple superimposed:
 
@@ -235,9 +239,9 @@ The `single_precision_accuracy.py` sine example isolates the three-sample quadra
 
 ## Neighborhood-Return Exit Times
 
-The neighborhood-return triggers use different geometry from the threshold families, so a one-variable threshold inversion is not the right timestamp model. The live `Observer.normalized_neighborhood_return` path keeps its existing sampled anchor `x0`, but when a step leaves the normalized neighborhood it linearly interpolates the full normalized state between the last inside sample and the first outside sample and solves for the boundary hit on that segment.
+For a [neighborhood return](observers.md#how-neighborhood-returns-are-timed), clODE joins the last sample inside the ball to the next sample on or outside its boundary. It estimates the exit time where this straight segment in normalized state space intersects the boundary.
 
-That reduces coarse-step bias in the stored exit times without changing the sampled-anchor contract. If the anchor location itself is the dominant source of error for a workflow, a smaller `dt` or double precision is still the safer fix than trying to infer too much from one coarse threshold-qualified step.
+Only the exit is interpolated. The center (`x0`) is a sampled state, so changing the step size can shift the center as well as the exit times. Compare the center, event count and intervals as you refine the step. If a whole visit falls between samples, interpolation cannot recover it.
 
 ## User Recommendations
 
@@ -247,7 +251,7 @@ That reduces coarse-step bias in the stored exit times without changing the samp
 - The stepper time-base issue is a representability problem, not a notation problem.
 - clODE uses the same compensated solve-relative elapsed bookkeeping across fixed-step and adaptive steppers rather than a one-float absolute-time update path. Double precision or shorter windows are still the safer choice when absolute-time fidelity itself is the requirement.
 - The example script compares structured `t0 + step * dt` against Kahan-style updates because that fixed-step reconstruction remains a useful reference baseline alongside the live compensated elapsed-time path.
-- Use `threshold_crossing` when an absolute event-variable level is scientifically meaningful and reasonably stable across the sweep; use `normalized_threshold_crossing` when the same lean one-boundary workflow should scale with the warmup-pass amplitude; use `schmitt_trigger` or `normalized_schmitt_trigger` for explicit hysteresis workflows.
+- Use `threshold_crossing` for a fixed level in model units or `normalized_threshold_crossing` for a fraction of each member's warmup range. Use `schmitt_trigger` or `normalized_schmitt_trigger` for hysteresis.
 - Use a real hysteresis gap (`x_up_threshold > x_down_threshold`) when crossings chatter.
 - Schmitt-trigger families store threshold-transition times with inverse-linear interpolation; the example script also compares that choice with Hermite interpolation on smooth monotone crossings.
 - `normalized_neighborhood_return` keeps sampled anchors and stores exit times from the normalized ball with full-state linear segment interpolation.

@@ -1,45 +1,51 @@
-# .design Context Guide
+# Working on clODE
 
-Use this file as a router, not as background reading. Load the smallest relevant set and stop.
+clODE combines ensemble simulation with on-device analysis of dynamical systems. For a local fix, go straight to the affected code and its tests.
 
-## Stop Rules
+**Read one section, not the whole page.** Every bug, open decision and stream has its own heading. Start from the kind of task you have and stop when you can do it.
 
-- If the task is a trivial or localized code or test fix and does not change package semantics, public docs, or planning, stop after this file and inspect the touched code.
-- If the task changes package behavior, layout, public docs, testing evidence, or planning, keep reading only the matching minimum set below.
-- Do not scan `.design/reference/`, `.design/archived/`, or `.design/tmp/` unless the task needs that topic.
+## Taking on a task
 
-## Minimum Read Sets
+| Task | Read | You're done when |
+| --- | --- | --- |
+| **Fix a bug** | Its [known issue](known-issues.md#index), then the design home listed for its area | A [test](MAINTENANCE.md#known-issues-and-their-tests) that failed now passes and the entry is gone |
+| **Do a job from the roadmap** | Its row in the [stream](roadmap.md#work-streams), what that row links to and [what touches what](roadmap.md#what-touches-what) | The row is gone and the jobs that waited for it are updated |
+| **Make a decision** | Its entry in [decisions](decisions.md#open). For a public call, try it on [real uses](plans/api.md#try-every-design-on-real-uses). | It is in [settled](decisions.md#settled) and the work it blocked is Ready |
+| **Explore a question** | Its [plan](plans/) | The plan recommends something. Write the question before you start. |
+| **Add an idea** | The [inbox](ideas.md#inbox) | It is written down. Nobody has to act on it. |
 
-- Local bugfix or test repair: this file only, then code.
-- Narrow implementation PR: `package_state.md` -> `next_pr.md`.
-- Broader refactor or module move: `package_state.md` -> `development_roadmap.md` -> `ideas.md`.
-- Tests, diagnostics, or numerical evidence: `package_state.md` -> `next_pr.md` -> `reference/README.md` -> the matching note.
-- Docs, README, paper, or public-surface work: `reference/README.md` -> `project_principles.md`, `docs_layout_plan.md`, `public_surfaces_plan.md`, or `joss_audit.md`.
-- `.design` maintenance or planning cleanup: `MAINTENANCE.md` -> `package_state.md` -> `next_pr.md` -> `ideas.md`.
-- Historical investigation: current docs first, then `archived/README.md`.
+Choosing what to do next? Start with [current focus](roadmap.md#current-focus). When you finish, check [what to update](MAINTENANCE.md#what-to-update).
 
-## What Is Authoritative
+## Pages
 
-- The root `.design/*.md` files are the live planning surface and the default source of truth for current maintainer context.
-- `.design/reference/` holds focused deep dives and audit notes. Read them only when the task needs their topic.
-- `.design/archived/` is historical context only. It never overrides the live root docs.
-- `.design/tmp/` is scratch space. Ignore it by default.
-- Repo memory can be a shortcut, but source-controlled `.design/` docs are the authoritative repo-local record.
+There are two kinds, and the difference keeps these notes small.
 
-## Root File Roles
+### Technical references
 
-- `package_state.md`: factual current package map, constraints, and contributor routing.
-- `next_pr.md`: one active implementation target with acceptance criteria.
-- `ideas.md`: terse open backlog and dependency board; completed lines belong in `.design/archived/` after the live docs reflect the landed result.
-- `development_roadmap.md`: medium-lived rationale and sequencing.
-- `MAINTENANCE.md`: rules for keeping this tree small and current.
+**Lasting** pages say what is true and what a change must keep, whatever the design. They change with the code. Read the one that matches your change.
 
-## Editing Rules
+| Question | Page |
+| --- | --- |
+| What belongs in the library? | [Research goals, tradeoffs and boundaries](principles.md) |
+| What does this checkout support and where is it implemented? | [Capabilities, ownership and compatibility](architecture.md) |
+| Which ensemble member does this value describe? | [OpenCL memory layout, transfers and safe readback](reference/opencl.md) |
+| Could rounding or the step change the result? | [Solver arithmetic, time and reductions](reference/numerics.md) |
+| What happens after a stop, reset or another call? | [Time, state and continuation](reference/continuation.md) |
+| What triggered an event and what was measured? | [Observers, event placement and retained results](reference/observers.md) |
+| What evidence would support this change or claim? | [Numerical checks, reproducibility and paper evidence](reference/validation.md) |
 
-- Update the smallest authoritative doc instead of creating a near-duplicate.
-- Keep the root small. New deep dives should usually live under `.design/reference/`.
-- Promote enduring facts into `package_state.md`; keep `next_pr.md` narrow and current.
-- Move completed or stale notes into `.design/archived/` rather than leaving them at the root; `ideas.md` should not be used as completion history.
-- Keep scratch reproductions in `.design/tmp/`, then delete, promote, or archive them before the PR is done.
-- When the package layout, active target, or the meaning of a reference note changes, update the relevant `.design` doc in the same PR.
-- Read `.design/MAINTENANCE.md` before reshaping this tree or adding a new design note.
+### Unfinished work
+
+**Working** pages hold what isn't done. Every entry has a way out, so they shrink as work gets finished.
+
+| Page | Holds | An entry leaves when |
+| --- | --- | --- |
+| [Roadmap](roadmap.md) | Bugs to fix together, new jobs, their order and state | The job is done |
+| [Known issues](known-issues.md#index) | Bugs and limits we can reproduce | The fix and its test are merged |
+| [Decisions](decisions.md) | What is open, settled or parked | The code and a lasting page reflect it |
+| [Plans](plans/) | How one stream will be built and checked | The stream is done |
+| [Ideas](ideas.md) | Anything nobody has taken up, and unconfirmed reports | It moves to a page above, or the user cuts it |
+
+Applications such as Gridtool have their own repositories. Only [what they need from clODE](plans/applications.md) is planned here.
+
+See the [user guides](../docs/index.md) for supported workflows, [test selection](../test/README.md) for commands and [Contributing](../CONTRIBUTING.md) for setup and releases. Use [Git history](MAINTENANCE.md#recovering-history) for earlier decisions.

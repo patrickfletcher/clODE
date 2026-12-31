@@ -105,24 +105,20 @@ class FeatureSimulator(Simulator):
 		observers used by `features()`.
 
 		Args:
-			observer: Built-in observer mode used during feature extraction.
-				Prefer semantic threshold-family spellings such as
-				`Observer.threshold_crossing`,
-				`Observer.normalized_threshold_crossing`,
-				`Observer.schmitt_trigger`, and
-				`Observer.normalized_schmitt_trigger`.
+			observer: Built-in observer that measures the trajectory during integration.
 			event_var: Variable name used for event detection when the observer
 				requires one.
 			feature_var: Variable name used for feature readout when the observer
 				distinguishes detection and measurement variables.
-			observer_max_event_count: Maximum number of events accumulated by the
-				observer.
+			observer_max_event_count: Stop the member when its event count reaches
+				this value.
 			observer_event_direction: Crossing direction for threshold-style
 				observers.
-			observer_max_event_timestamps: Maximum number of event timestamps
-				retained in the output.
-			observer_min_x_amp: Minimum accepted event amplitude.
-			observer_min_imi: Minimum inter-event interval.
+			observer_max_event_timestamps: Maximum records to save per event stream
+				and member. Counting can continue after storage fills.
+			observer_min_x_amp: Minimum observed range (maximum minus minimum) of
+				`event_var` before events can count. Smaller fluctuations can count afterward.
+			observer_min_imi: Accepted for compatibility. Has no effect on event detection.
 			observer_neighbourhood_radius: Neighborhood radius for neighborhood-based
 				observers.
 			observer_x_up_thresh: Rising value threshold for threshold observers.
@@ -131,18 +127,15 @@ class FeatureSimulator(Simulator):
 				`[0, 1]` for `Observer.normalized_schmitt_trigger` (`0.0` disables).
 			observer_dx_down_thresh: Optional falling slope threshold fraction in
 				`[0, 1]` for `Observer.normalized_schmitt_trigger` (`0.0` disables).
-			observer_eps_dx: Derivative tolerance used near threshold crossings.
+			observer_eps_dx: Accepted for compatibility. Has no effect on event detection.
 			observer_parameters: Optional public compatibility bundle. When
 				provided, it overrides the individual `observer_*` compatibility
 				arguments above.
 			summary_selection: Optional explicit selection for the summary observer
 				family. Use this with `Observer.summary` for subset summary workflows.
-			observer_configuration: Optional family-specific observer config.
-				Use this for threshold, local-maximum, or neighborhood-return
-				configuration when you want the semantic knob set instead of the
-				broad compatibility bundle. The observer family must still be
-				selected explicitly through `observer=` when a config surface is
-				shared across multiple variants.
+			observer_configuration: Recommended way to configure an event detector.
+				Set `observer=` explicitly when the same configuration supports
+				both absolute and normalized thresholds.
 		"""
 
 		self._summary_selection = summary_selection
@@ -292,17 +285,16 @@ class FeatureSimulator(Simulator):
 		"""Update observer parameters and push them to the device.
 
 		Args:
-			op: Optional public compatibility bundle. When provided, it replaces
-				the current observer settings.
-				Family-specific config objects are not yet public here, so these
-				keyword arguments still act as the broad compatibility surface.
+			op: Optional `ObserverParams` to replace the current settings.
+				For a detector-specific configuration, use `set_observer_configuration()`.
 			event_var: Variable name used for event detection.
 			feature_var: Variable name used for feature readout.
-			max_event_count: Maximum number of tracked events.
+			max_event_count: Stop the member when its event count reaches this value.
 			event_direction: Crossing direction for threshold-style observers.
-			max_event_timestamps: Maximum number of retained event timestamps.
-			min_amp: Minimum accepted event amplitude.
-			min_imi: Minimum inter-event interval.
+			max_event_timestamps: Maximum records to save per event stream and member.
+			min_amp: Minimum observed range (maximum minus minimum) of `event_var`
+				before events can count. Smaller fluctuations can count afterward.
+			min_imi: Accepted for compatibility. Has no effect on event detection.
 			nhood_radius: Neighborhood radius for neighborhood-based observers.
 			x_up_threshold: Rising value threshold for threshold observers.
 			x_down_threshold: Falling value threshold for threshold observers.
@@ -310,7 +302,7 @@ class FeatureSimulator(Simulator):
 				for `Observer.normalized_schmitt_trigger` (`0.0` disables).
 			dx_down_threshold: Optional falling slope threshold fraction in `[0, 1]`
 				for `Observer.normalized_schmitt_trigger` (`0.0` disables).
-			eps_dx: Derivative tolerance used near threshold crossings.
+			eps_dx: Accepted for compatibility. Has no effect on event detection.
 		"""
 		resolved_observer_params = _resolve_observer_params(
 			self.variable_names,
@@ -365,12 +357,9 @@ class FeatureSimulator(Simulator):
 	) -> None:
 		"""Apply a family-specific observer configuration.
 
-		This is the preferred semantic surface for threshold, local-maximum,
-		and neighborhood-return observers. The broader `ObserverParams` bundle
-		remains available as a compatibility layer when a family-specific config
-		is not yet available. When one config type can drive more than one
-		observer variant, use `observer=` to select the target family explicitly;
-		otherwise the config can infer the target observer.
+		This is the recommended way to configure an event detector. Use
+		`observer=` to choose between absolute and normalized thresholds
+		when both accept the same configuration.
 		"""
 		target_observer = self._observer_type if observer is None else observer
 		(
@@ -454,12 +443,13 @@ class FeatureSimulator(Simulator):
 		"""Run feature extraction for the current ensemble.
 
 		Args:
-			t_span: Optional time interval override for this solve.
+			t_span: If given, set the requested interval and reset each
+				member's clock to its start.
 			initialize_observer: Whether to rerun the observer initialization pass
 				before extracting features. If `None`, use the backend default for the
 				active observer.
-			update_x0: Whether to promote the final state to the next initial state
-				after the solve.
+			update_x0: If true, carry each member's final state and time into
+				the next solve. The requested window advances by one duration.
 			fetch_results: Whether to fetch and return the observer output
 				immediately.
 

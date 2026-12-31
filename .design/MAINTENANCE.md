@@ -1,118 +1,96 @@
-# .design Maintenance
+# Maintaining project knowledge
 
-Purpose: keep maintainer docs fast to scan, current, and worth reading for both humans and coding assistants.
-Read when: you are changing root `.design` docs, routing rules, or the structure of the design tree.
-Update when: file roles, maintenance rules, or assistant workflow expectations change.
+Keep what helps someone make a decision, change the software safely or interpret a result. Give each answer one home and link to it. The [page list](README.md#pages) says what each page holds and when an entry leaves.
 
-## Goals
+## What to update
 
-- Minimize startup reads for a typical PR.
-- Keep one authoritative home for current package state, the current target, the active backlog, and the longer roadmap rationale.
-- Separate live docs, deep dives, history, and scratch work.
-- Favor updates over proliferation.
+| When | Do this |
+| --- | --- |
+| Behavior changes | Update the implementation, a test that would catch the error and the user guide. If later changes must keep something, add that rule to the matching [lasting page](README.md#technical-references). |
+| Work is finished | Delete its entries from the [working pages](README.md#unfinished-work) in the same PR. Update the jobs that waited for it. Git keeps the history. |
+| You reproduce a bug | Add a [known issue](known-issues.md) and put it in a [batch](roadmap.md#fix-together). A small fix can go straight to a patch. |
+| You suspect a bug or have an idea | Add it to the [inbox](ideas.md#inbox). |
+| Someone could choose today | Open a [decision](decisions.md#open) and link the waiting job to it. If it needs an experiment first, keep it in the [plan](plans/). |
+| A path or working practice changes | Update its readers, including [agent guidance](#agent-guidance). Check literal paths as well as links. |
 
-## Token-Efficient Defaults
+Move an entry instead of copying it. If it fits on two pages, choose the one that would change if the fact changed.
 
-- The root `.design/` surface should answer common contributor questions without forcing `reference/` for ordinary work.
-- Keep each root doc's first screen high-signal: current facts, current target, or current backlog only.
-- One durable fact should have one authoritative home. Link instead of copying paragraphs.
-- Move lookup tables, historical closeouts, and long comparative analysis out of root docs.
-- If a section mainly explains landed history, archive it or compress it into one sentence.
-- Prefer a short summary plus a pointer over repeating the same context across `package_state.md`, `next_pr.md`, `ideas.md`, and `development_roadmap.md`.
+## Lasting and working pages
 
-## Directory Contract
+- A lasting page never links to a working page. Finished work can then be deleted without editing it.
+- Write a lasting page as rules: "an edit must keep the noise path", not "an edit loses the noise path today".
+- State a measurement with the version and device, not the date or the review that found it.
+- Add a page only for a distinct recurring question, and link it from the [page list](README.md#pages).
 
-- Root `.design/`: live, high-signal docs assistants should consider first.
-- `.design/reference/`: focused deep dives and audit notes. Task-specific, not default reading.
-- `.design/archived/`: historical context only.
-- `.design/tmp/`: scratch work and copied artifacts with no authority.
+`python tools/check_design.py` checks the first rule, every Markdown link and the match between known issues and tests. CI runs it too.
 
-## Live File Contracts
+## Known issues and their tests
 
-- `README.md`: routing only. Keep it short and explicit about where to stop reading.
-- `package_state.md`: factual current-state map and contributor routing. No speculative backlog.
-- `next_pr.md`: one active implementation target with a narrow scope and explicit acceptance criteria.
-- `ideas.md`: terse open backlog only. Keep items to one line when possible, and move completed lines out once their durable outcome is reflected elsewhere.
-- `development_roadmap.md`: medium-lived rationale and ordering, not a task tracker or closeout log.
-- `reference/README.md`: index of deep dives with clear "read when" guidance.
+A bug that a test can show should have one before it is fixed. Mark the test as an expected failure and cite the issue:
 
-## Completed Backlog Items
+```python
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="known-issues.md#local_max-follows-the-wrong-variable-with-legacy-settings",
+)
+def test_local_max_counts_its_own_variable(): ...
+```
 
-- When an `ideas.md` item lands, first update the smallest live doc that should carry the durable result: usually `package_state.md`, `next_pr.md`, `development_roadmap.md`, or the relevant reference note.
-- After that live-doc update, remove the completed line from `ideas.md` and move its original wording into a dated archive cluster under `.design/archived/`.
-- Keep the archive entry historical. Do not let archived completed items become the only place that current contributors have to learn a still-relevant package fact.
-- Prefer one dated closeout cluster per cleanup pass over sprinkling completed-item history across multiple root docs.
+Then replace the evidence in the known issue with `- **Test.** test_name`. Keep the workaround. From there each step leads to the next:
 
-## Inbox Processing
+1. You fix the bug. The test now passes, and `strict=True` turns that into a failure.
+2. You remove the marker. The test stays as a regression test, and the checker reports that the issue has no failing test.
+3. You delete the issue. The checker lists every link that still points to it.
 
-- `ideas.md` `## Inbox` is a temporary holding area, not a second backlog.
-- Use the `design-ideas-inbox` skill when rough inbox entries need to be routed into the maintained `.design` structure.
-- Most inbox items should become normalized backlog lines in an existing `ideas.md` section.
-- Only promote an inbox item into `next_pr.md`, `package_state.md`, `development_roadmap.md`, or `.design/reference/` when it materially belongs there.
-- If an item is too vague to place, rewrite it into a smaller explicit question instead of silently dropping it.
+`raises=AssertionError` keeps a broken setup from counting as the bug. Put the test in a [bundle](../test/README.md) that CI runs. Leave out limits with no fix planned, crashes, and bugs that appear on only some devices, because a strict test would fail wherever the bug is absent.
 
-## Design Audits
+## Keep the roadmap current
 
-- Use the `design-doc-audit` skill when checking whether `.design` is stale, internally inconsistent, or out of sync with the live package state.
-- Priority changes, blocker cleanup, and stale-item removal should be evidence-driven and conservative.
-- Prefer `report-only` audits for broad priority questions; use cleanup mode only for low-risk edits.
+- **Starting.** Check [what touches what](roadmap.md#what-touches-what) for overlap with work in progress. Link the issue or PR from the row.
+- **Exploring.** Write the question before starting. Finish with a short answer in the plan, then mark the next job Ready, Decide or dropped.
+- **Deciding.** Replace the decision with a row in [settled](decisions.md#settled) and change the waiting work to Ready. To park it instead, say what would bring it back.
+- **Before a release.** Check that every **Now** row is still wanted and every **Ready** row really is.
 
-## When To Create A New Doc
+Keep only one or two jobs in **Now** for each stream unless they are small.
 
-Create a new long-lived doc only if all of these are true:
+## Agent guidance
 
-- The information does not fit cleanly into an existing live or reference doc.
-- The topic is likely to matter across more than one PR.
-- Expanding an existing doc would make that doc materially harder to scan.
+Keep shared instructions in [AGENTS.md](../AGENTS.md). [Copilot](../.github/copilot-instructions.md) points there. Put file-specific checks in [instructions](../.github/instructions/) with an `applyTo` pattern and recurring procedures in [skills](../.github/skills/). Link to the relevant technical rule instead of copying it.
 
-If the note is narrow and temporary, use `.design/tmp/` instead.
+When changing a rule, check a path it should match and one it should skip. A kernel edit needs the numerical safeguards even if the task began in Python. A docstring typo should stay local.
 
-## Writing Rules
+## Writing for users
 
-- Start new long-lived docs with three short lines: `Purpose:`, `Read when:`, and `Update when:`.
-- Keep openings short; front-load decisions, constraints, and status.
-- Prefer bullets and short sections over long prose.
-- Avoid restating package facts already covered in `package_state.md`.
-- Avoid restating backlog or roadmap context already covered in `ideas.md` or `development_roadmap.md`.
-- Keep root docs task-oriented: current fact, active plan, or sequencing rationale.
-- Link to the smallest useful supporting doc, not a broad file dump.
-- Mark historical statements explicitly before moving them to `.design/archived/`.
+| Reader | Starting point | What belongs there |
+| --- | --- | --- |
+| Evaluating the package | [README](../README.md) on GitHub and PyPI | Purpose, requirements, install command, one runnable result, absolute links and license |
+| Running an experiment | [User guides](../docs/index.md) | Supported choices, input assumptions, measurement rules, limitations and checks |
+| Upgrading | [Changelog](../CHANGELOG.md) | User-visible changes, compatibility and migration examples |
+| Contributing | [Contributing](../CONTRIBUTING.md) | Setup, tests, releases and routes into the design notes |
+| Evaluating scientific claims | [Paper](../paper/paper.md) | Need, comparisons, validation and citations. Check the [evidence for a paper](reference/validation.md#evidence-for-a-paper). |
 
-## Update Triggers
+Describe supported behavior and omit development history. Check release claims against the intended installation and run the README example outside the source tree. Update only affected pages.
 
-- Package or module moves, canonical import changes, or build/runtime assumption changes: update `package_state.md`.
-- Current implementation focus changes: update `next_pr.md`.
-- Priority or sequencing changes: update `ideas.md` and, if the rationale changed, `development_roadmap.md`.
-- Docs, paper, public-surface, or testing strategy decisions change: update the relevant file in `.design/reference/`.
-- A reference note becomes active delivery scope: summarize the live decision back into `next_pr.md` or `package_state.md`.
-- A note stops guiding current work: move it to `.design/archived/`.
-- Scratch notes that remain useful after the PR: promote them to `.design/reference/` or move them to `.design/archived/`; otherwise delete them.
+### Documentation site
 
-## Reference Notes
+Use the [home page](../docs/index.md) to orient readers. Organize [navigation](../mkdocs.yml) by task and preserve working URLs and anchors. Keep contributor notes, internal plans and generated files out of the navigation.
 
-- Treat each reference note as one of three types and make that obvious near the top: stable guardrail, current design audit, or public-surface plan.
-- Stable guardrail notes should capture durable boundaries, constraints, or workflows and should avoid carrying active `next_pr.md` sequencing once the root docs already cover it.
-- Current design audits may name the live design question, but once a rollout lands, move the proof-path history, earlier family rankings, or superseded sequencing into `.design/archived/`.
-- Keep each reference doc single-topic.
-- Put recurring task keywords near the top so assistants can route quickly.
-- If a reference note grows past ordinary scan length, add a first-screen `## Fast path` or equivalent stop-guidance block near the top.
-- If a reference doc grows past roughly 200 lines, split it or archive stale landed-history sections unless nearly every section is still active decision support.
-- When updating a long reference note, refresh the summary or fast-path section first and move stale comparative or landed-history material to `.design/archived/` instead of letting the opening screen grow.
-- If a reference doc grows broad enough to answer multiple unrelated questions, split it.
-- If a reference doc becomes stale because the live package changed, update it or archive it. Do not let it silently rot.
+- [Installation](../docs/install.md) covers Python, the OpenCL runtime, advisories and a verification command. [Getting started](../docs/getting_started.md) should run with the installed package and no repository fixtures.
+- [Feature extraction](../docs/feature_extraction.md) helps choose and configure an observer. [Observer rules](../docs/observers.md) define events, intervals, denominators and missing values. [Continue a solve](../docs/continuation.md) explains repeated calls and diagnostics across simulators.
+- Keep the [example list](../docs/examples.md) short. Show the question, expected check and limits for each script. Use the [API reference](../docs/api_reference.md) for exact names and signatures.
 
-## Archived Notes
+Run `python -m mkdocs build --strict` using the [docs environment](../CONTRIBUTING.md#development-setup) and a supported OpenCL runtime. The [site action](../.github/actions/build-docs/action.yml) exercises the [custom formatter](../docs/pycon.py). A `py run source` fence executes Python and displays code and output. A `python` fence only displays code. Run changed plain examples separately.
 
-- Archive by dated folder or by a clearly named closeout cluster.
-- Add or update `.design/archived/README.md` when adding a new archive cluster.
-- Do not rewrite archived notes to reflect the present unless the change is a signpost such as "historical only; current source of truth is ...".
+Keep large timing studies and device-specific experiments in scripts. Check equations, plots, code and navigation at narrow and wide widths. Can a reader recognize both a successful result and an incomplete one? Leave generated files out of the source tree.
 
-## PR Checklist
+## Review a change
 
-- Does the root `.design/` still contain only live docs?
-- Did you update the smallest authoritative doc instead of adding a near-duplicate?
-- Did newly completed `ideas.md` lines move to an archive cluster after the live docs were updated?
-- Are moved docs discoverable from `README.md` or `reference/README.md`?
-- Are broken links or stale file paths fixed in the same pass?
-- Did you clean up `.design/tmp/` if you used it?
-- If assistant workflow changed, did you update the relevant `.github/instructions/*.instructions.md` file?
+- Keep a neutral, professional tone. Refer to roles or projects instead of people. Present an untested idea as a question or an option, and support any comparison with evidence.
+- Verify claims against code and tests. Flag changes to defaults, result meaning or priorities for review. Label proposals and preserve uncertainties.
+- When you shorten or replace a page, check that every idea on it still has a home. A link to a page doesn't prove the idea is there.
+- Remove superseded instructions and completed checklists in the same change. Keep scratch files out of version control.
+
+## Recovering history
+
+Git holds the record of completed work. Use `git log --follow -- path/to/note.md` for revisions, `git log -S "phrase" -- .design` for a decision and `git show REV:path/to/note.md` to read a past version. For a deleted path, use the parent of the deletion commit. Check any recovered claim against the current implementation before reusing it.
